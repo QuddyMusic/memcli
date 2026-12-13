@@ -7,6 +7,7 @@
 ## Запросы пользователя (вне фаз)
 
 - [x] 0.1 git init (запрос пользователя 2026-12-13) → репозиторий создан (ветка main), .gitignore с `.memory/`, коммит 95bfb2e (фаза 1).
+- [x] 0.2 /sleep — нативная команда (запрос пользователя 2026-12-13) → в Zed skills И есть нативный механизм слэш-команд (docs/ai/skills.md: «type / in the message editor and select a skill by name»); создан skill .agents/skills/sleep/SKILL.md, старый .zed/commands/sleep.md удалён; исправлен битый YAML (закрывающая » была ASCII ", description в кавычках); проверено: PyYAML парсит frontmatter OK; ссылки в RULES/AGENTS/CURRENT обновлены.
 
 ## Фаза 1 — структура и файлы (без кода)
 

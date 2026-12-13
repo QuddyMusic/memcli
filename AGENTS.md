@@ -12,7 +12,8 @@
 - В начале сессии и ОБЯЗАТЕЛЬНО после compact: прочитать `memory/MEMORY.md`
   и `memory/active/CURRENT.md` (личный vault `~/ai-memory/` — если существует).
 - В конце каждого этапа: перезаписать `memory/active/CURRENT.md` целиком.
-- Консолидация daily-заметок — команда `/sleep` (`.zed/commands/sleep.md`).
+- Консолидация daily-заметок — нативная slash-команда `/sleep` (skill
+  `.agents/skills/sleep/SKILL.md`; в Zed вызывается через `/` в message editor).
 
 ## Сборка и тесты
 

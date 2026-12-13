@@ -13,6 +13,10 @@
 - 2026-12-13 — фаза 2 завершена: команда /sleep (.zed/commands/sleep.md); тестовая
   консолидация daily 2026-12-12/2026-12-13; созданы topics/{storage-principles,
   two-vaults,rust-toolchain,search-ranking}.md; archive/rejected.md — 7 пунктов отбраковки.
+- 2026-12-13 — /sleep переведён в нативную slash-команду Zed: skill
+  `.agents/skills/sleep/SKILL.md` (skills в Zed — единственный нативный механизм
+  слэш-команд, docs/ai/skills.md); старый `.zed/commands/sleep.md` удалён;
+  исправлен битый YAML-frontmatter (закрывающая » была ASCII ").
 - 2026-12-13 — фаза 3 завершена: бинарь `mcli` (workspace в корне, member mcli/;
   stable rustc 1.100.1, edition 2024; rusqlite bundled + clap): rebuild (notes+FTS5,
   7 заметок проиндексировано), search (BM25 + метаданные-скор, RRF k=60,
@@ -32,10 +36,12 @@
 
 ## Открытые вопросы
 
-- [ ] Нативная ли поддержка `.zed/commands` слэш-команд в текущей версии Zed — проверить при первом запуске /sleep; если нет, выполнять по файлу-инструкции вручную.
+(нет)
 
 ## След. шаги
 
 1. Фаза 3 сдана; ждём подтверждения пользователя.
-2. Фаза 4 — только бэклог (эмбеддинги sqlite-vec, context-conditioning,
+2. Проверить в Zed: `/sleep` виден в message editor и запускается (skills
+   подхватываются из .agents/skills/ доверенного worktree).
+3. Фаза 4 — только бэклог (эмбеддинги sqlite-vec, context-conditioning,
    обучение весов по search_log.jsonl, дедупликация результатов) — НЕ реализовывать.

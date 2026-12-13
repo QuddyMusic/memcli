@@ -36,8 +36,9 @@
 
 ## Сон (консолидация)
 
-- Команда `/sleep` консолидирует daily-заметки с `sleep_processed: false` в
-  семантическую память (topics/procedures).
+- `/sleep` — нативная slash-команда Zed (skill `.agents/skills/sleep/SKILL.md`,
+  вызов через `/` в message editor). Консолидирует daily-заметки с
+  `sleep_processed: false` в семантическую память (topics/procedures).
 - Критерии отбраковки: дублирует topics/procedures; чистый лог действий без
   вывода; устаревшее против более свежего; тривиальное. Всё отброшенное —
   в `archive/rejected.md`.

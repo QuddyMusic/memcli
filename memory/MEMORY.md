@@ -30,25 +30,22 @@
 - [[RULES]] — протокол памяти агента: чтение после compact, запись, сон, поиск.
 - [[active/CURRENT]] — рабочая память: текущее состояние, решения, след. шаги.
 
-### Семантическая память (создано сном, фаза 2)
+### Семантическая память (создано сном)
 
 - [[topics/storage-principles]] — markdown — истина, индекс — кэш, ничего не удалять физически, rejected.md.
 - [[topics/two-vaults]] — проектный и личный vault'ы, правила связей между ними.
-- [[topics/rust-toolchain]] — только стабильный Rust, зависимости rusqlite + clap.
+- [[topics/rust-toolchain]] — только стабильный Rust, зависимости rusqlite + clap, workspace в корне (member mcli/).
 - [[topics/search-ranking]] — BM25 + метаданные-скор, RRF k=60, формат search_log.
+- [[topics/zed-skills]] — skills = нативные слэш-команды Zed; формат, вызов через `/`, trusted worktree.
 
-### Планы (фаза 2–3, частично покрыто темами выше)
+### Процедуры
 
-- vault-structure — два vault'а, каталоги active/daily/topics/procedures/archive,
-  шаблоны `_TEMPLATE.md`, правила frontmatter (tags/importance/created/last_used/
-  access_count/confidence).
-- sleep — процесс консолидации: критерии отбраковки, archive/rejected.md,
-  пометка sleep_processed, ротация daily старше 30 дней.
+- [[procedures/yaml-frontmatter]] — грабли кавычек в frontmatter: строки со спецсимволами в двойных кавычках, проверка парсером до коммита.
 
-### Инструмент mcli (план фазы 3, Rust)
+### Инструмент mcli (фаза 3 — реализовано)
 
 - mcli — CLI: rebuild / search / touch / stats; rusqlite (bundled, FTS5) + clap;
-  `--vault <path>` по умолчанию `$AI_MEMORY_VAULT` или `./memory`.
+  `--vault <path>` по умолчанию `$AI_MEMORY_VAULT` или `./memory`; 27/27 cargo test.
 - search-ranking — метаданные-скор `0.5*recency + 0.3*importance + 0.2*utility`,
   recency с exp-decay 30 дней; RRF-фьюжн наборов A (bm25) и B (метаданные).
 - search-log — формат `.memory/search_log.jsonl`; обучение весов — фаза 4.
@@ -56,17 +53,22 @@
 ## Состояние проекта
 
 - 2026-12-13 — фаза 1 (структура и файлы) завершена.
-- 2026-12-13 — фаза 2 (сон) завершена: команда .zed/commands/sleep.md, тестовая
-  консолидация daily 2026-12-12/2026-12-13, созданы topics/, заполнен archive/rejected.md.
-- Фаза 3 (mcli) — следующая; чек-лист в MEMORY_TASKS.md.
-- Фаза 4 (эмбеддинги, context-conditioning, обучение весов) — не делать.
+- 2026-12-13 — фаза 2 (сон) завершена; тестовая консолидация daily 2026-12-12/2026-12-13,
+  созданы topics/, заполнен archive/rejected.md.
+- 2026-12-13 — фаза 3 (mcli) завершена: rebuild/search/touch/stats, BM25+метаданные
+  через RRF, search_log.jsonl; коммиты 258313f, ff6486c.
+- 2026-12-13 — /sleep переведён в нативную slash-команду Zed (skill
+  .agents/skills/sleep/SKILL.md); проверен живым запуском.
+- Фаза 4 (эмбеддинги, context-conditioning, обучение весов, дедупликация
+  результатов search) — только бэклог, не реализовывать.
 
 ## Сущности
 
 - **mcli** — бинарь индекса и поиска (стабильный Rust через rustup; nightly-фичи запрещены).
 - **vault project** — `./memory` (git); **vault personal** — `~/ai-memory` (кэш-индекс не переносится,
   на новой машине `mcli rebuild --vault ~/ai-memory`).
-- **сон** — процедура консолидации daily в topics/procedures (см. sleep, тема выше).
+- **сон** — процедура консолидации daily в topics/procedures; нативная slash-команда
+  `/sleep` (skill, см. [[topics/zed-skills]]).
 
 ## Соглашения
 

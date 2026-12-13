@@ -10,18 +10,17 @@
 
 - 2026-12-13 — фаза 1 завершена: структура vault'а, шаблоны, MEMORY/RULES/CURRENT;
   инициализирован git-репозиторий (main, .gitignore с `.memory/`), коммит 95bfb2e.
-- 2026-12-13 — фаза 2 завершена: команда /sleep (.zed/commands/sleep.md); тестовая
-  консолидация daily 2026-12-12/2026-12-13; созданы topics/{storage-principles,
-  two-vaults,rust-toolchain,search-ranking}.md; archive/rejected.md — 7 пунктов отбраковки.
-- 2026-12-13 — /sleep переведён в нативную slash-команду Zed: skill
-  `.agents/skills/sleep/SKILL.md` (skills в Zed — единственный нативный механизм
-  слэш-команд, docs/ai/skills.md); старый `.zed/commands/sleep.md` удалён;
-  исправлен битый YAML-frontmatter (закрывающая » была ASCII ").
+- 2026-12-13 — фаза 2 завершена: тестовая консолидация daily 2026-12-12/2026-12-13;
+  созданы topics/{storage-principles,two-vaults,rust-toolchain,search-ranking}.md;
+  archive/rejected.md — отбраковка.
 - 2026-12-13 — фаза 3 завершена: бинарь `mcli` (workspace в корне, member mcli/;
-  stable rustc 1.100.1, edition 2024; rusqlite bundled + clap): rebuild (notes+FTS5,
-  7 заметок проиндексировано), search (BM25 + метаданные-скор, RRF k=60,
-  --limit/--topic/--all, контекст 2 строки), touch (frontmatter → БД), stats;
-  лог запросов в `.memory/search_log.jsonl`; 27/27 cargo test; AGENTS.md в корне.
+  stable rustc 1.100.1, edition 2024; rusqlite bundled + clap): rebuild, search
+  (BM25 + метаданные-скор, RRF k=60, --limit/--topic/--all), touch, stats;
+  search_log.jsonl; 27/27 cargo test; коммиты 258313f, ff6486c.
+- 2026-12-13 — /sleep — нативная slash-команда Zed (skill .agents/skills/sleep/
+  SKILL.md); проверен живым запуском: консолидация daily/2026-12-13 выполнена,
+  созданы topics/zed-skills.md и procedures/yaml-frontmatter.md, rejected.md
+  дополнен, индекс пересобран (9 заметок).
 
 ## Ключевые решения
 
@@ -29,10 +28,11 @@
 - Два vault'а: проектный в git, личный `~/ai-memory/` локально (topics/two-vaults.md).
 - Сон: консолидация daily в topics/procedures, отбраковка в rejected.md, физически ничего не удаляем.
 - Поиск: RRF k=60, веса захардкожены, лог запросов для фазы 4 (topics/search-ranking.md).
-- mcli: только стабильный Rust, rusqlite (bundled) + clap (topics/rust-toolchain.md).
-- Workspace Cargo в корне проекта, member `mcli/` (решение 2026-12-13).
-- `.memory/` лежит внутри vault'а (memory/.memory/), покрыт .gitignore.
-- topics/ и procedures/ плоские, без поддиректорий на темы; заметка >~150 строк — сплит (делает сон).
+- mcli: только стабильный Rust, rusqlite (bundled) + clap (topics/rust-toolchain.md);
+  workspace в корне проекта, member mcli/.
+- /sleep — нативный skill Zed (единственный механизм слэш-команд; topics/zed-skills.md);
+  frontmatter-строки со спецсимволами — в кавычках (procedures/yaml-frontmatter.md).
+- topics/ и procedures/ плоские, без поддиректорий на темы; заметка >~150 строк — сплит.
 
 ## Открытые вопросы
 
@@ -40,8 +40,6 @@
 
 ## След. шаги
 
-1. Фаза 3 сдана; ждём подтверждения пользователя.
-2. Проверить в Zed: `/sleep` виден в message editor и запускается (skills
-   подхватываются из .agents/skills/ доверенного worktree).
-3. Фаза 4 — только бэклог (эмбеддинги sqlite-vec, context-conditioning,
-   обучение весов по search_log.jsonl, дедупликация результатов) — НЕ реализовывать.
+1. Фаза 4 — только бэклог (эмбеддинги sqlite-vec, context-conditioning,
+   обучение весов по search_log.jsonl, дедупликация результатов search) — НЕ реализовывать.
+2. По желанию: выровнять MEMORY_TASKS.md с состоянием (фазы 1–3 закрыты).

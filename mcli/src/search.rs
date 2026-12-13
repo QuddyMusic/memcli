@@ -4,8 +4,10 @@
 //!
 //! `--all` ищет в проектом и личном (`~/ai-memory`) vault'ах с общим fusion;
 //! при явном заданном `--vault` проектного кандидаты личного получают множитель
-//! 0.9 к fusion-скору — задел под context-conditioning (фаза 4).
+//! 0.9 к fusion-скору. Context-conditioning (микрошаг 4.1): тип запроса →
+//! веса метанабора и наборов A/B (crate::context).
 
+use crate::context;
 use crate::dates;
 use crate::meta_score;
 use rusqlite::{Connection, params};
@@ -16,6 +18,10 @@ pub const RRF_K: f64 = 60.0;
 
 /// Сколько кандидатов берём из набора A каждого vault'а.
 const CANDIDATE_K: i64 = 100;
+
+/// Префикс пути хитов личного vault'а; одновременно ключ «срезания» префикса
+/// при дедупликации (микрошаг 4.2).
+const PERSONAL_PREFIX: &str = "~/ai-memory/";
 
 pub struct SearchHit {
     pub path: String,
@@ -39,6 +45,16 @@ struct Candidate {
     multiplier: f64,
 }
 
+impl Candidate {
+    /// Относительный путь внутри vault'а — ключ дедупликации: один документ
+    /// в проектном и личном vault'ах при --all даёт одинаковый rel.
+    fn rel_path(&self) -> &str {
+        self.path
+            .strip_prefix(PERSONAL_PREFIX)
+            .unwrap_or(&self.path)
+    }
+}
+
 /// Пользовательский запрос → FTS5 MATCH: каждый токен в кавычках (OR-склейка),
 /// внутренние кавычки удваиваются — защита от спецсимволов синтаксиса MATCH.
 pub fn build_match_expr(query: &str) -> Result<String, String> {
@@ -52,14 +68,15 @@ pub fn build_match_expr(query: &str) -> Result<String, String> {
     Ok(tokens.join(" OR "))
 }
 
-/// RRF: score = 1/(k+rank_a) + 1/(k+rank_b); отсутствующий набор даёт 0.
-pub fn rrf_score(rank_a: Option<usize>, rank_b: Option<usize>) -> f64 {
+/// RRF с весами наборов: score = w_a/(k+rank_a) + w_b/(k+rank_b);
+/// отсутствующий набор даёт 0.
+pub fn rrf_score(rank_a: Option<usize>, rank_b: Option<usize>, w: &context::SetWeights) -> f64 {
     let mut s = 0.0;
     if let Some(r) = rank_a {
-        s += 1.0 / (RRF_K + r as f64);
+        s += w.fts / (RRF_K + r as f64);
     }
     if let Some(r) = rank_b {
-        s += 1.0 / (RRF_K + r as f64);
+        s += w.meta / (RRF_K + r as f64);
     }
     s
 }
@@ -103,6 +120,30 @@ fn context_snippet(body: &str, tokens: &[String]) -> String {
         }
     }
     out.join(" / ")
+}
+
+/// Хэш тела заметки — дешёвое сравнение тел при дедупликации (std, без крейтов).
+fn body_hash(body: &str) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    body.hash(&mut h);
+    h.finish()
+}
+
+/// Дедупликация результатов (микрошаг 4.2): хит — дубль более раннего, если
+/// совпадают относительный путь и хэш тела (один и тот же документ в двух
+/// vault'ах при --all). `scored` отсортирован по убыванию скора, поэтому
+/// остаётся первый (наибольший) хит группы. Возвращает позиции оставленных.
+fn dedup_keep(scored: &[(f64, usize)], rels: &[&str], hashes: &[u64]) -> Vec<usize> {
+    use std::collections::HashSet;
+    let mut seen: HashSet<(&str, u64)> = HashSet::new();
+    let mut kept = Vec::new();
+    for (pos, &(_, ci)) in scored.iter().enumerate() {
+        if seen.insert((rels[ci], hashes[ci])) {
+            kept.push(pos);
+        }
+    }
+    kept
 }
 
 fn fetch_candidates(
@@ -161,6 +202,11 @@ pub fn search(
         build_match_expr(query).map_err(|e| format!("{e} (переформулируйте запрос)"))?;
     let tokens: Vec<String> = query.split_whitespace().map(String::from).collect();
 
+    // Context-conditioning (4.1): тип запроса → веса ранжирования.
+    let kind = context::classify(query);
+    let meta_w = kind.meta_weights();
+    let set_w = kind.set_weights();
+
     let mut candidates = fetch_candidates(vault, &match_expr, topic, 1.0, "")?;
     if all {
         if let Some(home) = std::env::var_os("HOME") {
@@ -172,7 +218,7 @@ pub fn search(
                     &match_expr,
                     topic,
                     mult,
-                    "~/ai-memory/",
+                    PERSONAL_PREFIX,
                 )?);
             }
         }
@@ -201,6 +247,7 @@ pub fn search(
                 days_since_note(&c.last_used, &c.created, today),
                 c.access_count,
                 c.max_access,
+                &meta_w,
             );
             (i, m)
         })
@@ -215,14 +262,34 @@ pub fn search(
         .iter()
         .enumerate()
         .map(|(i, c)| {
-            let s = rrf_score(Some(rank_a[i]), Some(rank_b[i])) * c.multiplier;
+            let s = rrf_score(Some(rank_a[i]), Some(rank_b[i]), &set_w) * c.multiplier;
             (s, i)
         })
         .collect();
     scored.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));
-    scored.truncate(limit);
 
-    Ok(scored
+    // Дедупликация (4.2): до truncate, чтобы дубли не съедали слоты выдачи.
+    // Внутри одного vault'а дублей нет (path PRIMARY KEY); реальный случай —
+    // --all: один документ в проектном и личном vault'ах. Пропущенные дубли —
+    // в stderr, формат stdout не меняется.
+    let rels: Vec<&str> = candidates.iter().map(|c| c.rel_path()).collect();
+    let hashes: Vec<u64> = candidates.iter().map(|c| body_hash(&c.body)).collect();
+    let kept = dedup_keep(&scored, &rels, &hashes);
+    let kept_set: std::collections::HashSet<usize> = kept.iter().copied().collect();
+    for (pos, &(score, ci)) in scored.iter().enumerate() {
+        if !kept_set.contains(&pos) {
+            eprintln!(
+                "Дедупликация: пропущен дубль {} (score {:.4})",
+                candidates[ci].path, score
+            );
+        }
+    }
+    let mut result: Vec<(f64, usize)> = Vec::new();
+    for &p in kept.iter().take(limit) {
+        result.push(scored[p]);
+    }
+
+    Ok(result
         .into_iter()
         .map(|(score, i)| {
             let c = &candidates[i];
@@ -241,6 +308,7 @@ pub fn search(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::context;
     use crate::dates::ymd_to_days;
 
     #[test]
@@ -256,12 +324,26 @@ mod tests {
 
     #[test]
     fn rrf_math() {
-        let both = rrf_score(Some(1), Some(1));
+        let w = context::SetWeights::default();
+        let both = rrf_score(Some(1), Some(1), &w);
         assert!((both - 2.0 / 61.0).abs() < 1e-12);
-        assert!((rrf_score(Some(1), None) - 1.0 / 61.0).abs() < 1e-12);
-        assert_eq!(rrf_score(None, None), 0.0);
+        assert!((rrf_score(Some(1), None, &w) - 1.0 / 61.0).abs() < 1e-12);
+        assert_eq!(rrf_score(None, None, &w), 0.0);
         // ранг 1 всегда лучше ранга 2
-        assert!(rrf_score(Some(1), None) > rrf_score(Some(2), None));
+        assert!(rrf_score(Some(1), None, &w) > rrf_score(Some(2), None, &w));
+    }
+
+    #[test]
+    fn set_weights_shift_order() {
+        let neutral = context::SetWeights::default();
+        let proc = context::SetWeights {
+            fts: 1.2,
+            meta: 1.0,
+        };
+        // doc1: ранг A=2 (сильная лексика), B нет. doc2: ранг B=1, A нет.
+        // Нейтрально: doc2 лучше (1/61 > 1/62). Procedure: doc1 лучше (1.2/62 > 1/61).
+        assert!(rrf_score(None, Some(1), &neutral) > rrf_score(Some(2), None, &neutral));
+        assert!(rrf_score(Some(2), None, &proc) > rrf_score(None, Some(1), &proc));
     }
 
     #[test]
@@ -294,5 +376,54 @@ mod tests {
         let body = "первая строка\nвторая";
         let s = context_snippet(body, &["нет_такого".to_string()]);
         assert_eq!(s, "первая строка / вторая");
+    }
+
+    #[test]
+    fn dedup_same_note_in_two_vaults() {
+        // Один документ в проектном и личном vault'ах при --all:
+        // rel и тело совпадают → остаётся хит с наибольшим скором.
+        let scored = vec![(0.05, 0usize), (0.04, 1usize)];
+        let rels = vec!["topics/x.md", "topics/x.md"];
+        let h = body_hash("одинаковое тело");
+        let hashes = vec![h, h];
+        assert_eq!(dedup_keep(&scored, &rels, &hashes), vec![0]);
+    }
+
+    #[test]
+    fn dedup_same_path_different_body_kept() {
+        // Одинаковый rel, разные тела — разные заметки с похожими именами.
+        let scored = vec![(0.05, 0usize), (0.04, 1usize)];
+        let rels = vec!["topics/x.md", "topics/x.md"];
+        let hashes = vec![body_hash("тело A"), body_hash("тело B")];
+        assert_eq!(dedup_keep(&scored, &rels, &hashes), vec![0, 1]);
+    }
+
+    #[test]
+    fn dedup_different_paths_same_body_kept() {
+        // Разные файлы с одинаковым телом — не дубли поиска (это забота сна).
+        let scored = vec![(0.05, 0usize), (0.04, 1usize)];
+        let rels = vec!["topics/x.md", "topics/y.md"];
+        let h = body_hash("тело");
+        let hashes = vec![h, h];
+        assert_eq!(dedup_keep(&scored, &rels, &hashes), vec![0, 1]);
+    }
+
+    #[test]
+    fn rel_path_strips_personal_prefix() {
+        let mut c = Candidate {
+            path: "~/ai-memory/topics/x.md".to_string(),
+            title: String::new(),
+            body: String::new(),
+            importance: 0.5,
+            last_used: None,
+            created: None,
+            access_count: 0,
+            fts_score: 0.0,
+            max_access: 0,
+            multiplier: 1.0,
+        };
+        assert_eq!(c.rel_path(), "topics/x.md");
+        c.path = "topics/y.md".to_string();
+        assert_eq!(c.rel_path(), "topics/y.md");
     }
 }

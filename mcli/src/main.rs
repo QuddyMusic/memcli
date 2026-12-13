@@ -1,6 +1,7 @@
 use clap::{Parser, Subcommand};
 use std::path::Path;
 
+mod context;
 mod dates;
 mod frontmatter;
 mod meta_score;
@@ -63,6 +64,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             topic,
             all,
         } => {
+            // Диагностика context-conditioning: тип запроса — в stderr,
+            // чтобы не засорять stdout (формат вывода результатов не меняется).
+            eprintln!("Запрос: тип={}", context::classify(&query).label());
             let hits = search::search(
                 &vault,
                 cli.vault.is_some(),

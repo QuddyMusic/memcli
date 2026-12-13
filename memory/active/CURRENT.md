@@ -21,6 +21,9 @@
   SKILL.md); проверен живым запуском: консолидация daily/2026-12-13 выполнена,
   созданы topics/zed-skills.md и procedures/yaml-frontmatter.md, rejected.md
   дополнен, индекс пересобран (9 заметок).
+- 2026-12-13 — смоук-тест mcli на живом vault'е: stats/search/--all/--topic/
+  touch/rebuild, лог search_log.jsonl валиден; после rm index.db rebuild
+  восстановил индекс (9 заметок) — контракт «markdown — истина» подтверждён.
 
 ## Ключевые решения
 

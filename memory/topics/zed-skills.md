@@ -3,7 +3,7 @@ tags: [zed, skills, рабочий-процесс]
 importance: 0.7
 created: 2026-12-13
 last_used: 2026-12-13
-access_count: 0
+access_count: 1
 confidence: high
 ---
 # Zed skills — нативные слэш-команды

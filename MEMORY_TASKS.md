@@ -97,6 +97,12 @@
       изменён. Наблюдение: даты в mcli — UTC (today_days), вечером по MSK last_used
       отстаёт от локальной даты на день (поведение фазы 3, внутренне непротиворечиво;
       зафиксировано, не чинилось — вне объёма 4.3).
+- [x] 4.6 UTC-фикс: today_days() теперь берёт локальную дату через системную
+      `date +%Y-%m-%d` (учитывает TZ), фолбэк UTC (utc_today_days); sanity-тест
+      today_days vs UTC ±1 день. Файл: mcli/src/dates.rs. Проверка: 42/42 cargo
+      test, build без warnings, rebuild+stats → «Индекс собран: 2026-12-14»
+      (локальная дата MSK). Решает наблюдение из 4.3: recency/last_used/built_at
+      теперь по локальной дате, вровень с датами frontmatter.
 - [ ] 4.4 (ОТЛОЖЕНО — без embedding-сервера) векторы: BLOB+cosine или sqlite-vec +
       третий кандидат в RRF-fusion. Проверка: cargo test + rebuild + search.
 - [ ] 4.5 (ОТЛОЖЕНО вместе с 4.4) Обучение весов (pairwise ranking loss) — когда

@@ -42,12 +42,34 @@ pub fn format_ymd(days: i64) -> String {
     format!("{:04}-{:02}-{:02}", y, m, d)
 }
 
-/// Сегодня (дни от эпохи по системным часам).
+/// Сегодня (дни от эпохи по локальным системным часам; фолбэк — UTC).
 pub fn today_days() -> i64 {
+    #[cfg(unix)]
+    if let Some(days) = local_today_via_date() {
+        return days;
+    }
+    utc_today_days()
+}
+
+///UTC-дни от эпохи.
+pub fn utc_today_days() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs() as i64 / 86400)
         .unwrap_or(0)
+}
+
+/// Локальная дата из системной `date +%Y-%m-%d` (учитывает TZ); None при сбое.
+#[cfg(unix)]
+fn local_today_via_date() -> Option<i64> {
+    let out = std::process::Command::new("date")
+        .arg("+%Y-%m-%d")
+        .output()
+        .ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    parse_ymd(String::from_utf8_lossy(&out.stdout).trim())
 }
 
 #[cfg(test)]
@@ -66,6 +88,14 @@ mod tests {
             let (y, m, d) = days_to_ymd(days);
             assert_eq!(ymd_to_days(y, m, d), days);
         }
+    }
+
+    #[test]
+    fn today_days_sane_vs_utc() {
+        // Локальная дата может отличаться от UTC на ±1 день (таймзона).
+        let local = today_days();
+        let utc = utc_today_days();
+        assert!((local - utc).abs() <= 1);
     }
 
     #[test]

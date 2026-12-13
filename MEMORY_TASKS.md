@@ -29,14 +29,14 @@
 
 ## Фаза 3 — индекс и поиск (Rust, бинарь mcli)
 
-- [ ] 3.1 rustup update stable; rustup default stable (иначе переключить). Cargo workspace (корень проекта), member `mcli`; CLI-скелет на clap: rebuild/search/touch/stats, --vault <path> по умолчанию $AI_MEMORY_VAULT или ./memory → cargo check
-- [ ] 3.2 Парсер YAML-фронтматтера (свой минимальный: ключ: значение, списки [a, b], комментарии #) + unit-тесты → cargo test
-- [ ] 3.3 mcli rebuild: таблица notes(path,title,tags,importance,created,last_used,access_count,confidence,body) + FTS5 по title+tags+body;重建 с нуля из markdown → cargo test + прогон
-- [ ] 3.4 Метадата-скор: 0.5*recency + 0.3*importance + 0.2*utility; recency = exp(-ln(2)*days/30); utility = ln(1+access)/ln(1+max_access) → cargo test
-- [ ] 3.5 mcli search: RRF-фьюжн (k=60) наборов A (FTS5 bm25()) и B (метаданные); --limit, --topic, --all (общий fusion; кандидаты личного vault при явном --vault проектного — множитель 0.9); вывод путь|score|title|2 строки контекста → cargo test
-- [ ] 3.6 mcli touch <path> (access_count+1, last_used=сегодня) и mcli stats (число заметок, дата сборки индекса)
-- [ ] 3.7 Лог: каждый search дописывает .memory/search_log.jsonl {ts, query, results:[{path,score,rank_fts,rank_meta}]}
-- [ ] 3.8 Прогон на реальном memory/; .memory/ в .gitignore; обновить RULES.md и AGENTS.md (mcli search/rebuild/touch)
+- [x] 3.1 Тулчейн и скелет → rustup 1.29.3, default stable (rustc 1.100.1, edition 2024), `rustup update stable` = unchanged; создан workspace (корень, members=["mcli"]), member mcli (clap 4.6, derive): rebuild/search{query,--limit,--topic,--all}/touch/stats, глобальный --vault → $AI_MEMORY_VAULT → ./memory; .gitignore + /target; проверено: cargo check OK, --help и заглушки работают.
+- [x] 3.2 Парсер фронтматтера → mcli/src/frontmatter.rs: parse_note → Frontmatter(BTreeMap)+body; get_list/get_f64/get_i64; инлайн- и полнострочные комментарии; незакрытый `---` → всё тело; 8 unit-тестов — все ok (cargo test).
+- [x] 3.3 mcli rebuild → готов: dates.rs (YM↔дни эпохи, Хиннант), rebuild.rs (схема notes+FTS5+meta, DROP/CREATE с нуля, обход active/daily/topics/procedures, пропуск _TEMPLATE и archive/, title из H1 или имени файла); 13/13 cargo test ok; прогон: «Проиндексировано заметок: 7 → memory/.memory/index.db». Решение: archive/ не индексируется (мёртвая память не должна попадать в поиск).
+- [x] 3.4 Метаданные-скор → meta_score.rs: recency=exp(-ln2*d/30), utility=ln(1+access)/ln(1+max) (max=0 → 0 у всех), importance клампится 0..1; 4 unit-теста — ok (всего 17/17).
+- [x] 3.5 mcli search → search.rs: набор A (bm25, OR-кавыченные токены — защита от спецсимволов MATCH), набор B (те же записи, метаданные-скор), глобальные ранги + RRF k=60, --limit/--topic (LIKE по префиксу path)/--all (общий fusion, 0.9 для личного при явном --vault; отсутствующего личного vault → пропуск); контекст — 2 строки от первого вхождения токена; 5 unit-тестов (всего 22/22 ok); прогон: top-1 по «markdown источник истины» = topics/storage-principles.md, --topic и --all работают.
+- [x] 3.6 touch/stats → touch.rs: резолв пути (cwd → vault), сначала frontmatter файла (access_count+=1, last_used=сегодня; set_fields в парсере + 3 юнит-теста), затем UPDATE в БД (предупреждение при отсутствии строки); stats.rs: COUNT + built_at_days из meta. Проверено: 25/25 cargo test ok; touch topics/storage-principles.md → access_count=1 в файле; stats: 7 заметок, собран 2026-12-13.
+- [x] 3.7 Лог search_log.jsonl → search_log.rs: ручной JSON-сериализатор (без serde), utc_timestamp (X в Y, без external crates), json_escape; запись {ts,query,results:[{path,score,rank_fts,rank_meta}]} в <vault>/.memory/search_log.jsonl после каждого search; ошибка записи → warning, search не ломается. Проверено: 27/27 cargo test ok; прогон search «rrf fusion» → JSONL-строка с 3 результатами и рангами.
+- [x] 3.8 Прогон на реальном memory/ + правила → полный цикл: rebuild (7 заметок) → search «как сохранять решения» (top: daily-решения) → touch topics/rust-toolchain.md (access_count=1) → stats. .memory/ в .gitignore подтверждён git check-ignore (memory/.memory/index.db и search_log.jsonl игнорируются). RULES.md: добавлена строка про search_log.jsonl; создан AGENTS.md в корне проекта (mcli search/touch/rebuild, /sleep, cargo test перед коммитом).
 - [ ] 3.9 Стоп и отчёт по фазе
 
 ## Фаза 4 — бэклог (НЕ делать сейчас)
@@ -44,6 +44,7 @@
 1. Эмбеддинги: sqlite-vec, третий кандидат в RRF-fusion.
 2. Context-conditioning: разные веса наборов A/B под тип запроса («что решали» → recency; «как делать» → importance/utility). Первый шаг — множитель 0.9 в --all — сделан в фазе 3.
 3. Датасет из search_log.jsonl + отметок «использовано» → обучение весов (pairwise ranking loss).
+4. Дедупликация/группировка пересекающихся результатов search (одна заметка, всплывшая несколько раз на один запрос, — группировать). Решение 2026-12-13, подтверждено пользователем.
 
 ## Принятые решения (не пересматривать без причины)
 
@@ -53,3 +54,4 @@
 - Интра-vault ссылки — wiki-links [[...]]; меж-vault — текстовые упоминания ~/ai-memory/topics/x.md.
 - Веса RRF k=60 и формулы метаданных захардкожены; обучение — только фаза 4.
 - Зависимости mcli: только rusqlite (bundled, FTS5) и clap; Rust стабильный, edition 2024 (или 2021, если тулчейн старее).
+- Поддиректории на темы — НЕ вводим: topics/ и procedures/ плоские; одна заметка = одна тема/сущность; заметка >~150 строк — сплит с wiki-links (делает сон). контекст ограничен слоями: always-loaded только MEMORY.md+CURRENT.md, темы — лениво через mcli search (путь|score|title|2 строки). Решение 2026-12-13, подтверждено пользователем.

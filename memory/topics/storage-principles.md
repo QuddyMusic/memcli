@@ -3,7 +3,7 @@ tags: [память, хранилище, markdown, sqlite]
 importance: 0.9
 created: 2026-12-13
 last_used: 2026-12-13
-access_count: 0
+access_count: 1
 confidence: high
 ---
 # Принципы хранилища

@@ -3,7 +3,7 @@ tags: [rust, mcli, тулчейн]
 importance: 0.7
 created: 2026-12-13
 last_used: 2026-12-13
-access_count: 0
+access_count: 1
 confidence: high
 ---
 # Тулчейн и зависимости mcli

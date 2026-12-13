@@ -1,2 +1,5 @@
 # производный индекс памяти: кэш, пересобирается `mcli rebuild` из markdown
 .memory/
+
+# артефакты сборки Rust (любой глубины: и workspace, и members)
+target/

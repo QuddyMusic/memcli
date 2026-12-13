@@ -1,0 +1,104 @@
+use clap::{Parser, Subcommand};
+use std::path::Path;
+
+mod dates;
+mod frontmatter;
+mod meta_score;
+mod rebuild;
+mod search;
+mod search_log;
+mod stats;
+mod touch;
+
+#[derive(Parser)]
+#[command(name = "mcli", about = "Индекс и поиск vault'а памяти агента", version)]
+struct Cli {
+    /// Путь к vault'у; по умолчанию $AI_MEMORY_VAULT, иначе ./memory
+    #[arg(long, global = true, value_name = "PATH")]
+    vault: Option<std::path::PathBuf>,
+
+    #[command(subcommand)]
+    command: Command,
+}
+
+#[derive(Subcommand)]
+enum Command {
+    /// Пересобрать .memory/index.db с нуля из markdown vault'а
+    Rebuild,
+    /// Гибридный поиск: BM25 (FTS5) + метаданные-скор, fusion через RRF
+    Search {
+        query: String,
+        /// Ограничение числа результатов
+        #[arg(short, long, default_value_t = 10)]
+        limit: usize,
+        /// Фильтр кандидатов по каталогу (например, topics)
+        #[arg(long, value_name = "DIR")]
+        topic: Option<String>,
+        /// Искать в обоих vault'ах (проектный + ~/ai-memory), fusion общий
+        #[arg(long)]
+        all: bool,
+    },
+    /// Пометить заметку использованной: access_count += 1, last_used = сегодня
+    Touch { path: std::path::PathBuf },
+    /// Статистика индекса: число заметок, дата сборки
+    Stats,
+}
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let cli = Cli::parse();
+    let vault = resolve_vault(cli.vault.as_deref());
+    match cli.command {
+        Command::Rebuild => {
+            let n = rebuild::rebuild(&vault)?;
+            println!(
+                "Проиндексировано заметок: {} → {}",
+                n,
+                vault.join(".memory").join("index.db").display()
+            );
+            Ok(())
+        }
+        Command::Search {
+            query,
+            limit,
+            topic,
+            all,
+        } => {
+            let hits = search::search(
+                &vault,
+                cli.vault.is_some(),
+                &query,
+                limit,
+                topic.as_deref(),
+                all,
+            )?;
+            if hits.is_empty() {
+                println!("Ничего не найдено");
+            }
+            for h in &hits {
+                println!("{} | {:.4} | {} | {}", h.path, h.score, h.title, h.context);
+            }
+            // Лог запросов: датасет для обучения весов (фаза 4).
+            // Ошибка логирования не должна ломать поиск.
+            if let Err(e) = search_log::log_search(&vault, &query, &hits) {
+                eprintln!("Предупреждение: не удалось записать search_log: {e}");
+            }
+            Ok(())
+        }
+        Command::Touch { path } => {
+            touch::touch(&vault, &path)?;
+            Ok(())
+        }
+        Command::Stats => {
+            stats::stats(&vault)?;
+            Ok(())
+        }
+    }
+}
+
+/// Явный --vault → $AI_MEMORY_VAULT → ./memory
+fn resolve_vault(explicit: Option<&Path>) -> std::path::PathBuf {
+    explicit
+        .map(Path::to_path_buf)
+        .or_else(|| std::env::var_os("AI_MEMORY_VAULT").map(std::path::PathBuf::from))
+        .unwrap_or_else(|| std::path::PathBuf::from("memory"))
+}

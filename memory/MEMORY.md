@@ -30,7 +30,14 @@
 - [[RULES]] — протокол памяти агента: чтение после compact, запись, сон, поиск.
 - [[active/CURRENT]] — рабочая память: текущее состояние, решения, след. шаги.
 
-### Структура хранилища (план фазы 1–2)
+### Семантическая память (создано сном, фаза 2)
+
+- [[topics/storage-principles]] — markdown — истина, индекс — кэш, ничего не удалять физически, rejected.md.
+- [[topics/two-vaults]] — проектный и личный vault'ы, правила связей между ними.
+- [[topics/rust-toolchain]] — только стабильный Rust, зависимости rusqlite + clap.
+- [[topics/search-ranking]] — BM25 + метаданные-скор, RRF k=60, формат search_log.
+
+### Планы (фаза 2–3, частично покрыто темами выше)
 
 - vault-structure — два vault'а, каталоги active/daily/topics/procedures/archive,
   шаблоны `_TEMPLATE.md`, правила frontmatter (tags/importance/created/last_used/
@@ -49,8 +56,10 @@
 ## Состояние проекта
 
 - 2026-12-13 — фаза 1 (структура и файлы) завершена.
-- Фаза 2 (сон, /sleep) — следующая; чек-лист в MEMORY_TASKS.md.
-- Фаза 3 (mcli) — бэклог; фаза 4 (эмбеддинги, context-conditioning, обучение весов) — не делать.
+- 2026-12-13 — фаза 2 (сон) завершена: команда .zed/commands/sleep.md, тестовая
+  консолидация daily 2026-12-12/2026-12-13, созданы topics/, заполнен archive/rejected.md.
+- Фаза 3 (mcli) — следующая; чек-лист в MEMORY_TASKS.md.
+- Фаза 4 (эмбеддинги, context-conditioning, обучение весов) — не делать.
 
 ## Сущности
 

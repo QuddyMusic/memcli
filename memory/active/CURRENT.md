@@ -4,30 +4,30 @@
 
 ## Текущая задача
 
-Проектируется и строится система памяти агента для длинных проектов
-(чек-лист: MEMORY_TASKS.md в корне проекта).
+Строится система памяти агента для длинных проектов (чек-лист: MEMORY_TASKS.md в корне проекта).
 
 ## Состояние
 
-- 2026-12-13 — фаза 1 завершена: структура vault'а `memory/`, шаблоны daily/topic/procedure,
-  MEMORY.md, RULES.md, этот файл.
-- Фаза 2 («сон», /sleep) — следующая, не начата.
-- Фаза 3 (mcli, Rust) — бэклог после фазы 2. Фаза 4 — не делать.
+- 2026-12-13 — фаза 1 завершена: структура vault'а, шаблоны, MEMORY/RULES/CURRENT;
+  инициализирован git-репозиторий (main, .gitignore с `.memory/`), коммит 95bfb2e.
+- 2026-12-13 — фаза 2 завершена: команда /sleep (.zed/commands/sleep.md); тестовая
+  консолидация daily 2026-12-12/2026-12-13; созданы topics/{storage-principles,
+  two-vaults,rust-toolchain,search-ranking}.md; archive/rejected.md — 7 пунктов отбраковки.
+- Фаза 3 (mcli, Rust) — следующая. Фаза 4 — не делать.
 
 ## Ключевые решения
 
-- Markdown — истина; SQLite `.memory/index.db` — производный кэш (пересборка `mcli rebuild`, в .gitignore).
-- Два vault'а одного формата: проектный `./memory`, личный `~/ai-memory/` (создаётся при первом использовании).
-- Сон консолидирует daily в topics/procedures; отбраковка → `archive/rejected.md`; физически ничего не удаляем.
-- Поиск: BM25 (FTS5) + метаданные-скор, fusion RRF (k=60); веса захардкожены, запросы логируются в search_log.jsonl.
-- mcli: только стабильный Rust; зависимости — rusqlite (bundled) и clap.
+- Markdown — истина; `.memory/index.db` — кэш (подробнее: topics/storage-principles.md).
+- Два vault'а: проектный в git, личный `~/ai-memory/` локально (topics/two-vaults.md).
+- Сон: консолидация daily в topics/procedures, отбраковка в rejected.md, физически ничего не удаляем.
+- Поиск: RRF k=60, веса захардкожены, лог запросов для фазы 4 (topics/search-ranking.md).
+- mcli: только стабильный Rust, rusqlite (bundled) + clap (topics/rust-toolchain.md).
 
 ## Открытые вопросы
 
 - [ ] Где размещать Cargo workspace для mcli (корень проекта или подкаталог) — решить в начале фазы 3.
-- [ ] Точный формат кастомных слэш-команд Zed (.zed/commands) — уточнить по докам в начале фазы 2.
-- [ ] Инициализировать ли отдельный git-репозиторий в проекте (сейчас git-корень на уровне /home/quddy) — спросить пользователя.
+- [ ] Нативная ли поддержка `.zed/commands` слэш-команд в текущей версии Zed — проверить при первом запуске /sleep; если нет, выполнять по файлу-инструкции вручную.
 
 ## След. шаги
 
-1. Фаза 2: текст /sleep → тестовые daily с мусором → прогон сна → проверка archive/rejected.md и topics.
+1. Фаза 3, микрошаг 3.1: rustup stable → cargo workspace + скелет `mcli` (clap: rebuild/search/touch/stats, --vault/$AI_MEMORY_VAULT) → cargo check.

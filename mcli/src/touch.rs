@@ -63,6 +63,15 @@ pub fn touch(vault: &Path, given: &Path) -> Result<(), Box<dyn std::error::Error
         }
     }
 
-    println!("touch: {} (access_count={}, last_used={})", rel_str, new_access, today);
+    // 3. Датасет (4.3): событие «использовано» в search_log.jsonl — склейка
+    // с search-событиями даёт датасет обучения весов (4.5).
+    if let Err(e) = crate::search_log::log_touch(vault, &rel_str) {
+        eprintln!("Предупреждение: не удалось записать touch в search_log: {e}");
+    }
+
+    println!(
+        "touch: {} (access_count={}, last_used={})",
+        rel_str, new_access, today
+    );
     Ok(())
 }

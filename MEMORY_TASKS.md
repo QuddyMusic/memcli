@@ -84,8 +84,19 @@
       warnings; живой smoke (--all, идентичная заметка в двух vault'ах): оставлен
       проектный хит (0.0328), дубль ~/ai-memory/topics/x.md пропущен (0.0290,
       множитель 0.9). Не закоммичено (вместе с 4.1).
-- [ ] 4.3 Датасет: расширить search_log.jsonl (тип запроса, effective-веса, полные
+- [x] 4.3 Датасет: расширить search_log.jsonl (тип запроса, effective-веса, полные
       ранги) + отметка «использовано» через touch → датасет для обучения.
+      → готов: search-событие лога — {ts, query, kind, weights:{meta, set},
+      results:[{path, score, fts, meta, rank_fts, rank_meta}]} — полный ранжированный
+      список, не обрезанный --limit (limit применяется только к отображению в main);
+      touch дописывает {ts, event:"touch", path} в тот же лог — склейка по path
+      даёт датасет для 4.5. SearchOutput{kind, meta_w, set_w, hits} (search.rs);
+      log_search/log_touch (search_log.rs). Проверка: 41/41 cargo test, build без
+      warnings; живой smoke (временной vault): в логе kind/weights/полные ранги,
+      touch-событие на месте; реальный поиск в проектном vault — формат stdout не
+      изменён. Наблюдение: даты в mcli — UTC (today_days), вечером по MSK last_used
+      отстаёт от локальной даты на день (поведение фазы 3, внутренне непротиворечиво;
+      зафиксировано, не чинилось — вне объёма 4.3).
 - [ ] 4.4 (ОТЛОЖЕНО — без embedding-сервера) векторы: BLOB+cosine или sqlite-vec +
       третий кандидат в RRF-fusion. Проверка: cargo test + rebuild + search.
 - [ ] 4.5 (ОТЛОЖЕНО вместе с 4.4) Обучение весов (pairwise ranking loss) — когда

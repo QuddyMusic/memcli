@@ -67,23 +67,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             // Диагностика context-conditioning: тип запроса — в stderr,
             // чтобы не засорять stdout (формат вывода результатов не меняется).
             eprintln!("Запрос: тип={}", context::classify(&query).label());
-            let hits = search::search(
-                &vault,
-                cli.vault.is_some(),
-                &query,
-                limit,
-                topic.as_deref(),
-                all,
-            )?;
-            if hits.is_empty() {
+            let out = search::search(&vault, cli.vault.is_some(), &query, topic.as_deref(), all)?;
+            if out.hits.is_empty() {
                 println!("Ничего не найдено");
             }
-            for h in &hits {
+            // --limit применяется только к отображению; в лог идёт полный ранжированный список (4.3).
+            for h in out.hits.iter().take(limit) {
                 println!("{} | {:.4} | {} | {}", h.path, h.score, h.title, h.context);
             }
             // Лог запросов: датасет для обучения весов (фаза 4).
             // Ошибка логирования не должна ломать поиск.
-            if let Err(e) = search_log::log_search(&vault, &query, &hits) {
+            if let Err(e) = search_log::log_search(&vault, &query, &out) {
                 eprintln!("Предупреждение: не удалось записать search_log: {e}");
             }
             Ok(())

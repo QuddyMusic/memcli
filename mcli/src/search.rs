@@ -30,6 +30,20 @@ pub struct SearchHit {
     pub context: String,
     pub rank_fts: usize,
     pub rank_meta: usize,
+    /// Сырой bm25 (набор A) — датасет обучения весов (микрошаг 4.3).
+    pub fts_score: f64,
+    /// Сырой метаданные-скор (набор B) — датасет (4.3).
+    pub meta_score: f64,
+}
+
+/// Результат поиска: полный ранжированный список (после дедупликации, не
+/// обрезанный --limit — обрезание делает отображение в main) + effective-веса
+/// для лога (микрошаг 4.3).
+pub struct SearchOutput {
+    pub kind: context::QueryKind,
+    pub meta_w: context::MetaWeights,
+    pub set_w: context::SetWeights,
+    pub hits: Vec<SearchHit>,
 }
 
 struct Candidate {
@@ -194,10 +208,9 @@ pub fn search(
     vault: &Path,
     vault_explicit: bool,
     query: &str,
-    limit: usize,
     topic: Option<&str>,
     all: bool,
-) -> Result<Vec<SearchHit>, Box<dyn std::error::Error>> {
+) -> Result<SearchOutput, Box<dyn std::error::Error>> {
     let match_expr =
         build_match_expr(query).map_err(|e| format!("{e} (переформулируйте запрос)"))?;
     let tokens: Vec<String> = query.split_whitespace().map(String::from).collect();
@@ -237,24 +250,28 @@ pub fn search(
     for (rank, idx) in by_fts.iter().enumerate() {
         rank_a[*idx] = rank + 1;
     }
-    // Глобальный ранг B: метаданные-скор по убыванию.
-    let mut metas: Vec<(usize, f64)> = candidates
+    // Глобальный ранг B: метаданные-скор по убыванию. meta_of сохраняем
+    // для лога (4.3): сырые компоненты скора нужны датасету обучения.
+    let meta_of: Vec<f64> = candidates
         .iter()
-        .enumerate()
-        .map(|(i, c)| {
-            let m = meta_score::meta_score(
+        .map(|c| {
+            meta_score::meta_score(
                 c.importance,
                 days_since_note(&c.last_used, &c.created, today),
                 c.access_count,
                 c.max_access,
                 &meta_w,
-            );
-            (i, m)
+            )
         })
         .collect();
-    metas.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
+    let mut by_meta: Vec<usize> = (0..candidates.len()).collect();
+    by_meta.sort_by(|&a, &b| {
+        meta_of[b]
+            .partial_cmp(&meta_of[a])
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
     let mut rank_b = vec![0usize; candidates.len()];
-    for (rank, (idx, _)) in metas.iter().enumerate() {
+    for (rank, idx) in by_meta.iter().enumerate() {
         rank_b[*idx] = rank + 1;
     }
 
@@ -284,25 +301,30 @@ pub fn search(
             );
         }
     }
-    let mut result: Vec<(f64, usize)> = Vec::new();
-    for &p in kept.iter().take(limit) {
-        result.push(scored[p]);
-    }
-
-    Ok(result
+    let hits = kept
         .into_iter()
-        .map(|(score, i)| {
-            let c = &candidates[i];
+        .map(|i| {
+            let (score, ci) = scored[i];
+            let c = &candidates[ci];
             SearchHit {
                 path: c.path.clone(),
                 score,
                 title: c.title.clone(),
                 context: context_snippet(&c.body, &tokens),
-                rank_fts: rank_a[i],
-                rank_meta: rank_b[i],
+                rank_fts: rank_a[ci],
+                rank_meta: rank_b[ci],
+                fts_score: c.fts_score,
+                meta_score: meta_of[ci],
             }
         })
-        .collect())
+        .collect();
+
+    Ok(SearchOutput {
+        kind,
+        meta_w,
+        set_w,
+        hits,
+    })
 }
 
 #[cfg(test)]

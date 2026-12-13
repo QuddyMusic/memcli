@@ -37,7 +37,7 @@
 - [x] 3.6 touch/stats → touch.rs: резолв пути (cwd → vault), сначала frontmatter файла (access_count+=1, last_used=сегодня; set_fields в парсере + 3 юнит-теста), затем UPDATE в БД (предупреждение при отсутствии строки); stats.rs: COUNT + built_at_days из meta. Проверено: 25/25 cargo test ok; touch topics/storage-principles.md → access_count=1 в файле; stats: 7 заметок, собран 2026-12-13.
 - [x] 3.7 Лог search_log.jsonl → search_log.rs: ручной JSON-сериализатор (без serde), utc_timestamp (X в Y, без external crates), json_escape; запись {ts,query,results:[{path,score,rank_fts,rank_meta}]} в <vault>/.memory/search_log.jsonl после каждого search; ошибка записи → warning, search не ломается. Проверено: 27/27 cargo test ok; прогон search «rrf fusion» → JSONL-строка с 3 результатами и рангами.
 - [x] 3.8 Прогон на реальном memory/ + правила → полный цикл: rebuild (7 заметок) → search «как сохранять решения» (top: daily-решения) → touch topics/rust-toolchain.md (access_count=1) → stats. .memory/ в .gitignore подтверждён git check-ignore (memory/.memory/index.db и search_log.jsonl игнорируются). RULES.md: добавлена строка про search_log.jsonl; создан AGENTS.md в корне проекта (mcli search/touch/rebuild, /sleep, cargo test перед коммитом).
-- [ ] 3.9 Стоп и отчёт по фазе
+- [x] 3.9 Стоп и отчёт по фазе → CURRENT.md перезаписан целиком (фаза 3 завершена); cargo test 27/27; rebuild/stats ок; коммит 258313f (исправлен: .gitignore target/ на любой глубине, mcli/target/ убран из индекса amend'ом). Фаза 3 сдана, остановка, отчёт дан. В фазу 4 не прыгать.
 
 ## Фаза 4 — бэклог (НЕ делать сейчас)
 

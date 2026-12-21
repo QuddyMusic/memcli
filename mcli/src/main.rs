@@ -46,6 +46,12 @@ enum Command {
     Stats,
     /// MCP-сервер: JSON-RPC 2.0 по stdio (тулзы памяти и sleep-prompt для клиентов)
     Mcp,
+    /// MCP-сервер Streamable HTTP на loopback-адресе (браузерные и прочие клиенты)
+    Serve {
+        /// Адрес bind'а (только loopback: 127.0.0.1/localhost/[::1])
+        #[arg(long, default_value = "127.0.0.1:8765")]
+        addr: String,
+    },
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -103,6 +109,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 vault_explicit: cli.vault.is_some(),
             };
             mcp::server::run(&session)?;
+            Ok(())
+        }
+        Command::Serve { addr } => {
+            let session = mcp::Session {
+                vault: vault.clone(),
+                vault_explicit: cli.vault.is_some(),
+            };
+            mcp::http::run(&session, &addr)?;
             Ok(())
         }
     }

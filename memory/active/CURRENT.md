@@ -6,63 +6,59 @@
 
 Проект **memcli** (бинарь **mcli**) — система памяти агента для длинных проектов.
 
-**Фаза 5 (MCP-сервер) реализована 2026-12-21**: `mcli mcp` — JSON-RPC 2.0 по stdio
-с тулзами памяти, хелперами сна, vault_init и prompt «sleep». Зарегистрирован в Zed
-(нужен перезапуск, чтобы тулзы появились в сессиях). Осталось только подтверждение
-пользователя, что тулзы видны модели.
+**Фазы 5 и 5.1 завершены (2026-12-21)**: MCP-сервер `mcli mcp` (stdio) проверен
+живьём через Zed — тулзы видны модели, все прогнаны (включая негативные тесты);
+`mcli serve` (Streamable HTTP на loopback) реализован, протестирован (85/85
+cargo test + curl-смоук). Активной задачи нет.
 
-GitHub: `git@github.com:QuddyMusic/memcli.git` (sha256). Локальные коммиты фазы 5
-(9492bde…ea20111 + память) — НЕ запушены (ожидает команды пользователя).
+GitHub: `git@github.com:QuddyMusic/memcli.git` (sha256). Коммиты фаз 5/5.1
+(9492bde…1504f2e + финальный) — **не запушены** (ожидает команды пользователя).
 
 ## Состояние
 
-- 2026-12-13/14 — фазы 1–4 (активный объём) завершены: vault, сон (/sleep — skill Zed),
+- 2026-12-13/14 — фазы 1–4 (активный объём): vault, сон (/sleep — skill Zed),
   mcli (rebuild/search/touch/stats, RRF, search_log, context-conditioning, дедуп,
-  датасет, UTC-фикс); 42/42 тестов тогда.
-- 2026-12-14 — пуш на GitHub (вариант B): репо sha256, история конвертирована
-  fast-import; хеши в памяти обновлены; HEAD-коммит кода 48b8f2a.
-- 2026-12-21 — фаза 5 открыта: решения зафиксированы (serde/serde_json разрешены;
-  сон = prompt + хелперы; двухуровневая схема vault'ов; клиент-независимость;
-  приватность per-device). Чек-лист 5.0–5.11 — MEMORY_TASKS.md.
-- 2026-12-21 — **фаза 5 реализована**: `mcli mcp` (mcli/src/mcp/: rpc, server, tools,
-  vault, sleep, prompts). Тулзы: memory_search/rebuild/stats/touch, vault_init,
-  daily_list_unprocessed, daily_mark_processed, rejected_append, daily_rotate.
-  Prompt «sleep». 77/77 cargo test; смоук-сеанс на временном vault — корректен.
-  Коммиты: 9492bde (зависимости), 23178b5 (5.2–5.3), 5a9dcea (5.4–5.6),
-  a0e0e3e (5.7), ea20111 (5.8); README/память — финальный коммит фазы.
+  датасет, UTC-фикс); пуш на GitHub (вариант B, sha256, HEAD-коммит кода 48b8f2a).
+- 2026-12-21 — фаза 5 реализована: `mcli mcp` — JSON-RPC 2.0 stdio; тулзы
+  memory_search/rebuild/stats/touch, vault_init, daily_list_unprocessed,
+  daily_mark_processed, rejected_append, daily_rotate; prompt «sleep»
+  (mcli/src/mcp/: rpc, server, tools, vault, sleep, prompts). Коммиты 9492bde,
+  23178b5, 5a9dcea, 6f62231, a0e0e3e, ea20111, 1504f2e.
 - 2026-12-21 — Zed: context_servers.memcli прописан (target/release/mcli mcp);
-  бэкап конфига: .memory/zed-settings.json.bak-20261221. Грабли: sed-паттерн без
-  anchor вставил блок в 6 мест — откатано, повтор с `^  "context_servers": {$`,
-  проверено diff'ом (файл = бэкап + 10 строк).
+  пользователь перезапустил Zed — **тулзы видны модели (5.10a закрыта)**, живой
+  прогон всех тулз через MCP выполнен, запись — только на временном vault'е,
+  реальный не тронут (кроме touch mcp-server.md и search-логов).
+- 2026-12-21 — **фаза 5.1 реализована**: `mcli serve --addr 127.0.0.1:8765` —
+  Streamable HTTP MCP (mcli/src/mcp/http.rs): свой HTTP/1.1 на std::net (zero-deps
+  сверх serde_json), сессии Mcp-Session-Id, initialize→200+сессия, уведомления→202,
+  GET→405, DELETE→завершение, OPTIONS→CORS preflight, batch→400, Host-проверка
+  (DNS rebinding), bind только loopback. Диспетчеризация — через тот же handle_line.
+  85/85 cargo test (8 HTTP-тестов); curl-смоук живьём successful.
 
 ## Ключевые решения
 
 - **Имя проекта — memcli**; бинарь — mcli, финально (не переименовывать).
 - Markdown — истина; `.memory/index.db` — кэш (topics/storage-principles.md).
-- Два vault'а: проектный в git, личный `~/ai-memory/` (topics/two-vaults.md);
-  схема сохранена в MCP-мире.
+- Два vault'а: проектный в git, личный `~/ai-memory/` (topics/two-vaults.md).
 - Сон: консолидация daily в topics/procedures, отбраковка в rejected.md, ничего не удаляем.
 - Поиск: RRF k=60; метаданные-скор по типу запроса (topics/search-ranking.md).
 - mcli: стабильный Rust, edition 2024; rusqlite (bundled) + clap + serde/serde_json
   (исключение 2026-12-21, только для MCP) (topics/rust-toolchain.md).
 - topics/ и procedures/ плоские; заметка >~150 строк — сплит.
-- **MCP (topics/mcp-server.md)**: `mcli mcp` stdio; ошибки тулз — результат с
-  isError: true; vault — аргумент тулза > $AI_MEMORY_VAULT > ./memory; rebuild
-  индексирует только active/daily/topics/procedures (MEMORY/RULES — always-loaded,
-  archive — мёртвая память).
+- **MCP (topics/mcp-server.md)**: два транспорта — stdio (`mcli mcp`) и Streamable
+  HTTP (`mcli serve`); ядро диспетчеризации одно (handle_line); ошибки тулз —
+  результат с isError: true; rebuild индексирует только active/daily/topics/procedures.
+- **Приватность**: память per-device; HTTP-bind только loopback; CORS `*` —
+  осознанный компромисс браузерного доступа (как у llama.cpp), зафиксирован в README.
 - Фаза 4: 4.4/4.5 (эмбеддинги, обучение весов) — отложены.
-- Фаза 5.1 (после подтверждения): `mcli serve` Streamable HTTP на 127.0.0.1,
-  свой минимальный HTTP, вариант (a) — только эндпоинт, без встроенного UI.
 
 ## Открытые вопросы
 
-- Видны ли тулзы memcli модели после перезапуска Zed? Поддерживает ли Zed
-  `initialize.instructions` (если нет — протокол добирается описаниями тулз;
-  они уже самодостаточны).
+- Подхватывает ли Zed `initialize.instructions` в сессиях (тулзы работают —
+  подтверждено; инструкции — под вопросом, не критично: описания тулз самодостаточны).
 
 ## След. шаги
 
-1. Пользователь: перезапустить Zed, проверить тулзы в новой сессии (микрошаг 5.10a).
-2. Пуш фазы 5 на GitHub — по команде пользователя.
-3. Фаза 5.1 (`mcli serve`, Streamable HTTP) — по отдельной команде.
-4. Бэклог: 4.4 эмбеддинги, 4.5 обучение весов.
+1. Пуш фаз 5/5.1 на GitHub — по команде пользователя.
+2. Бэклог (не прыгать без добро): 4.4 эмбеддинги, 4.5 обучение весов; консолидация
+   daily/2026-12-21 через /sleep (накопилось много записей) — по команде.

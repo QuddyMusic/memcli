@@ -4,6 +4,7 @@
 
 use std::path::PathBuf;
 
+pub mod http;
 pub mod prompts;
 pub mod rpc;
 pub mod server;
@@ -13,6 +14,7 @@ pub mod vault;
 
 /// Контекст сессии: резолв vault'а сделан один раз при старте сервера
 /// (явный --vault → $AI_MEMORY_VAULT → ./memory), как в CLI.
+#[derive(Clone)]
 pub struct Session {
     pub vault: PathBuf,
     /// vault задан явно (флаг CLI) — влияет на множитель 0.9 для --all.

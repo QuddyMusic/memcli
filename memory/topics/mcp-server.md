@@ -3,7 +3,7 @@ tags: [mcp, phase5, mcli]
 importance: 0.8
 created: 2026-12-21
 last_used: 2026-12-21
-access_count: 1
+access_count: 2
 confidence: high
 ---
 
@@ -42,8 +42,18 @@ AGENTS.md в каждом проекте больше не нужен.
 - Регистрация в Zed: `~/.config/zed/settings.json`, context_servers.memcli →
   `target/release/mcli mcp` (бэкап: .memory/zed-settings.json.bak-20261221).
 
+## Фаза 5.1 — `mcli serve` (реализовано 2026-12-21)
+
+- Streamable HTTP MCP на loopback (`mcli/src/mcp/http.rs`): свой минимальный
+  HTTP/1.1 на std::net, zero-deps сверх serde_json; вариант (a) — эндпоинт без UI.
+- POST /mcp → JSON-RPC через тот же `handle_line` (stdio-ядро не задвоено);
+  initialize выдаёт `Mcp-Session-Id`; уведомления — 202; GET — 405; DELETE —
+  завершение сессии; OPTIONS — CORS preflight; batch — 400.
+- Приватность: bind только loopback; проверка Host (DNS rebinding); компромисс —
+  CORS `*` (интринсивно браузерного доступа, как у llama.cpp).
+- `--addr` по умолчанию `127.0.0.1:8765`. 85/85 cargo test; curl-смоук живьём.
+
 ## Бэклог
 
-- Фаза 5.1: `mcli serve` — Streamable HTTP MCP на 127.0.0.1 (свой минимальный HTTP,
-  zero-deps сверх serde_json); для браузерных клиентов — только эндпоинт, без UI (вариант (a)).
-- Проверить поддержку `initialize.instructions` в Zed после перезапуска.
+- Проверить, подхватывает ли Zed `initialize.instructions` (тулзы работают —
+  проверено живьём 2026-12-21; инструкции в сессиях не подтверждены).

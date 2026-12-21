@@ -102,6 +102,25 @@ Vault сервера: аргумент `vault` у каждого тулза, и�
 иначе `./memory` (cwd сервера). Память per-device: vault живёт на машине
 пользователя, наружу не уходит ничего, кроме явного `git push`.
 
+### Streamable HTTP — `mcli serve` (фаза 5.1)
+
+Второй транспорт для браузерных и не-stdio клиентов — свой минимальный
+HTTP/1.1 (zero-deps сверх serde_json), bind только loopback:
+
+```sh
+cargo run -q -- serve --addr 127.0.0.1:8765  # эндпоинт http://127.0.0.1:8765/mcp
+```
+
+Протокол (MCP Streamable HTTP): `POST /mcp` — JSON-RPC (`initialize` выдаёт
+`Mcp-Session-Id`, последующие запросы — с ним, иначе 404); уведомления — 202;
+`GET /mcp` — 405 (исходящий стрим не предлагаем); `DELETE /mcp` — завершение
+сессии; `OPTIONS` — CORS preflight; batch — 400.
+
+Безопасность: bind только loopback; проверка Host-заголовка (защита от DNS
+rebinding). Компромисс: CORS `*` — интринсивно браузерного доступа к памяти
+(любая вкладка браузера на машине пользователя может достучаться до сервера;
+так же делает llama.cpp).
+
 ## Сборка и тесты
 
 ```sh
@@ -127,4 +146,5 @@ search** (4.2), **датасет** (4.3: search_log — тип запроса, e
 Фазы 1–3 завершены: структура vault'а, сон, mcli (rebuild/search/touch/stats).
 Фаза 4: 4.1–4.3 завершены (context-conditioning, дедупликация, датасет);
 эмбеддинги и обучение весов отложены. Фаза 5: MCP-сервер `mcli mcp` (тулзы,
-sleep-prompt, vault_init). Подробности — в `MEMORY_TASKS.md`.
+sleep-prompt, vault_init) + фаза 5.1: `mcli serve` (Streamable HTTP на loopback).
+Подробности — в `MEMORY_TASKS.md`.

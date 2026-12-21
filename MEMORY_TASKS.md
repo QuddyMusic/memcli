@@ -108,6 +108,52 @@
 - [ ] 4.5 (ОТЛОЖЕНО вместе с 4.4) Обучение весов (pairwise ranking loss) — когда
       датасет наберёт достаточно примеров (search_log + touch-отметки).
 
+## Фаза 5 — MCP-сервер `mcli mcp` (открыта 2026-12-21, добро пользователя)
+
+Мотив: система работает только когда модель реально использует её; модель забывает.
+MCP даёт инструменты модели постоянно в контексте + sleep как MCP prompt (slasher-команда)
++ vault_init (структура создаётся по запросу, без AGENTS.md в каждом проекте).
+
+### Решения фазы 5 (2026-12-21, подтверждено пользователем)
+
+- Зависимости: serde + serde_json РАЗРЕШЕНЫ (исключение из правила «только rusqlite+clap», вариант (a)).
+- Сон = MCP prompt (инструкция консолидации) + детерминированные хелпер-тулзы (не один тулз).
+- Двухуровневая схема vault'ов СОХРАНЯЕТСЯ: проектный + личный ~/ai-memory; --all остаётся.
+- Транспорт: фаза 5 = stdio (Zed, opencode, Claude Code и прочие); сервер должен быть
+  пригоден для других клиентов (не только Zed). Фаза 5.1 (ПОСЛЕ, последовательно) =
+  Streamable HTTP на 127.0.0.1 для браузерных клиентов; вариант (a): только эндпоинт,
+  БЕЗ встроенного UI; изоляция памяти по устройствам — каждый device со своим сервером и vault.
+- Конфиг Zed: агент сам прописывает в ~/.config/zed/settings.json (с бэкапом перед правкой).
+
+### Микрошаги
+
+- [x] 5.0 Чек-лист фазы 5 в MEMORY_TASKS.md + решения в daily/2026-12-21 + rebuild.
+- [ ] 5.1 Зависимости serde + serde_json в mcli/Cargo.toml. Проверка: cargo check.
+- [ ] 5.2 Типы JSON-RPC 2.0 (Request/Response/Notification, ошибки -32601/-32602/-32603 и
+      др.) + парсинг/сериализация. Файл: mcli/src/mcp/rpc.rs (или mcp.rs). Проверка: cargo test.
+- [ ] 5.3 stdio-транспорт: цикл чтения строк из stdin → dispatch → запись в stdout;
+      initialize/initialized handshake. Проверка: cargo test + ручной echo-сеанс.
+- [ ] 5.4 Реестр инструментов + tools/list + tools/call: search (query, limit, topic,
+      all, vault) — переиспользовать логику CLI-команды. Проверка: cargo test + ручной вызов.
+- [ ] 5.5 tools/call: rebuild, stats, touch. Проверка: cargo test + ручной вызов.
+- [ ] 5.6 vault_init: идемпотентное создание структуры vault'а (папки, _TEMPLATE,
+      MEMORY.md, RULES.md, CURRENT.md) для проектного и личного vault. Проверка: cargo test
+      + прогон на временном vault.
+- [ ] 5.7 Хелперы сна: daily_list_unprocessed, daily_mark_processed, rejected_append,
+      daily_rotate (processed и старше 30 дней → archive/). Проверка: cargo test + прогон.
+- [ ] 5.8 prompts/list + prompts/get: sleep-prompt (текст консолидации, переиспользовать
+      тело .agents/skills/sleep/SKILL.md). Проверка: cargo test + ручной вызов.
+- [ ] 5.9 Смоук: полный ручной JSON-RPC-сеанс (initialize → tools/list → prompts/list →
+      search → vault_init на временном vault); все cargo test зелёные.
+- [ ] 5.10 Zed: бэкап ~/.config/zed/settings.json → регистрация сервера (context_servers)
+      → проверка, что тулзы видны модели в новой сессии.
+- [ ] 5.11 README: раздел «MCP» (установка, конфиги Zed/opencode/Claude Code) + коммит.
+
+### Фаза 5.1 (после завершения фазы 5, по отдельной команде)
+
+- [ ] `mcli serve` — Streamable HTTP MCP на 127.0.0.1 (свой минимальный HTTP, zero-deps
+      сверх serde_json; браузер-клиенты коннектятся как к MCP-эндпоинту, вариант (a)).
+
 ## Принятые решения (не пересматривать без причины)
 
 - Markdown — истина; .memory/index.db — кэш, пересобирается `mcli rebuild`, стоит в .gitignore.
@@ -116,4 +162,5 @@
 - Интра-vault ссылки — wiki-links [[...]]; меж-vault — текстовые упоминания ~/ai-memory/topics/x.md.
 - Веса RRF k=60 и формулы метаданных захардкожены; обучение — только фаза 4.
 - Зависимости mcli: только rusqlite (bundled, FTS5) и clap; Rust стабильный, edition 2024 (или 2021, если тулчейн старее).
+  Исключение (добро пользователя 2026-12-21): serde + serde_json — ради MCP-сервера (фаза 5).
 - Поддиректории на темы — НЕ вводим: topics/ и procedures/ плоские; одна заметка = одна тема/сущность; заметка >~150 строк — сплит с wiki-links (делает сон). контекст ограничен слоями: always-loaded только MEMORY.md+CURRENT.md, темы — лениво через mcli search (путь|score|title|2 строки). Решение 2026-12-13, подтверждено пользователем.

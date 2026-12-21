@@ -7,6 +7,7 @@ use std::path::PathBuf;
 pub mod rpc;
 pub mod server;
 pub mod tools;
+pub mod vault;
 
 /// Контекст сессии: резолв vault'а сделан один раз при старте сервера
 /// (явный --vault → $AI_MEMORY_VAULT → ./memory), как в CLI.

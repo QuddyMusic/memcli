@@ -60,8 +60,7 @@ fn tool_defs() -> Vec<ToolDef> {
         },
         ToolDef {
             name: "memory_touch",
-            description: "Пометить заметку использованной: access_count += 1, last_used = сегодня. \
-                Вызывай при каждой существенной попытке заметки в ответе/решении.",
+            description: "Пометить заметку использованной: access_count += 1, last_used = сегодня. \n                Вызывай при каждой существенной попытке заметки в ответе/решении.",
             schema: json!({
                 "type": "object",
                 "properties": {
@@ -70,6 +69,19 @@ fn tool_defs() -> Vec<ToolDef> {
                     "vault": vault_arg()
                 },
                 "required": ["path"]
+            }),
+        },
+        ToolDef {
+            name: "vault_init",
+            description: "Идемпотентно создать структуру vault'а памяти (папки, шаблоны, \n                MEMORY.md, RULES.md, CURRENT.md, daily/_TEMPLATE.md, archive/rejected.md). \n                Существующие файлы не перезаписываются. По умолчанию — проектный vault; \n                personal: true — личный vault ~/ai-memory.",
+            schema: json!({
+                "type": "object",
+                "properties": {
+                    "vault": { "type": "string",
+                               "description": "Путь vault'а; по умолчанию — из конфигурации сервера" },
+                    "personal": { "type": "boolean", "default": false,
+                                   "description": "Инициализировать личный vault ~/ai-memory" }
+                }
             }),
         },
     ]
@@ -104,6 +116,7 @@ pub fn call(name: &str, arguments: Value, session: &Session) -> Result<String, S
         "memory_rebuild" => handle_rebuild(&arguments, session),
         "memory_stats" => handle_stats(&arguments, session),
         "memory_touch" => handle_touch(&arguments, session),
+        "vault_init" => handle_vault_init(&arguments, session),
         other => Err(format!("тулз не найдена: {other}")),
     }
 }
@@ -177,6 +190,38 @@ fn handle_touch(args: &Value, session: &Session) -> Result<String, String> {
         "touch: {} (access_count={}, last_used={})",
         res.rel, res.access_count, res.last_used
     ))
+}
+
+fn handle_vault_init(args: &Value, session: &Session) -> Result<String, String> {
+    let personal = args
+        .get("personal")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+    let (vault, _) = if personal && args.get("vault").is_none() {
+        let home = std::env::var_os("HOME").ok_or("HOME не задан — укажи path в vault")?;
+        (PathBuf::from(home).join("ai-memory"), true)
+    } else {
+        session.vault_for(args)
+    };
+    let report = crate::mcp::vault::init(&vault)?;
+    if report.created.is_empty() {
+        return Ok(format!("vault уже инициализирован: {}", vault.display()));
+    }
+    let mut lines = vec![
+        format!("vault: {}", vault.display()),
+        "Создано:".to_string(),
+    ];
+    for c in &report.created {
+        lines.push(format!("- {c}"));
+    }
+    if !report.existed.is_empty() {
+        lines.push(format!(
+            "Уже существовало: {} объектов",
+            report.existed.len()
+        ));
+    }
+    lines.push("Далее: наполняй заметки и вызывай memory_rebuild после правок".to_string());
+    Ok(lines.join("\n"))
 }
 
 fn require_str(args: &Value, key: &str) -> Result<String, String> {
@@ -317,6 +362,28 @@ mod tests {
         let s = session_for(&dir);
         let err = call("memory_search", json!({}), &s).unwrap_err();
         assert!(err.contains("query"), "{err}");
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn vault_init_tool_creates_structure_and_is_idempotent() {
+        let dir = temp_vault();
+        // temp_vault уже содержит topics/ с заметкой — init не должен её трогать.
+        let s = Session {
+            vault: dir.clone(),
+            vault_explicit: false,
+        };
+        let out = call("vault_init", json!({}), &s).unwrap();
+        assert!(out.contains("MEMORY.md"), "{out}");
+        assert!(dir.join("RULES.md").is_file());
+        assert!(dir.join("daily/_TEMPLATE.md").is_file());
+        assert!(
+            dir.join("topics/test-note.md").is_file(),
+            "существующая заметка цела"
+        );
+
+        let out2 = call("vault_init", json!({}), &s).unwrap();
+        assert!(out2.contains("уже инициализирован"), "{out2}");
         fs::remove_dir_all(&dir).unwrap();
     }
 

@@ -10,10 +10,19 @@ pub mod tools;
 
 /// Контекст сессии: резолв vault'а сделан один раз при старте сервера
 /// (явный --vault → $AI_MEMORY_VAULT → ./memory), как в CLI.
-// Поля читает диспетчер тулз (микрошаги 5.4–5.7).
-#[allow(dead_code)]
 pub struct Session {
     pub vault: PathBuf,
     /// vault задан явно (флаг CLI) — влияет на множитель 0.9 для --all.
     pub vault_explicit: bool,
+}
+
+impl Session {
+    /// vault для конкретного вызова: аргумент tools/call `vault` перекрывает
+    /// сессионный; при переопределении вызов считается «явным» (как --vault в CLI).
+    pub fn vault_for(&self, args: &serde_json::Value) -> (PathBuf, bool) {
+        match args.get("vault").and_then(serde_json::Value::as_str) {
+            Some(v) => (PathBuf::from(v), true),
+            None => (self.vault.clone(), self.vault_explicit),
+        }
+    }
 }

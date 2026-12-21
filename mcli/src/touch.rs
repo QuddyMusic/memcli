@@ -8,7 +8,15 @@ use rusqlite::{Connection, params};
 use std::fs;
 use std::path::Path;
 
-pub fn touch(vault: &Path, given: &Path) -> Result<(), Box<dyn std::error::Error>> {
+/// Итог пометки «использовано» — для печати в CLI и ответа MCP-тулза.
+pub struct TouchResult {
+    /// Относительный путь заметки внутри vault'а.
+    pub rel: String,
+    pub access_count: i64,
+    pub last_used: String,
+}
+
+pub fn touch(vault: &Path, given: &Path) -> Result<TouchResult, Box<dyn std::error::Error>> {
     // Резолвим путь: как дан (относительно cwd), иначе относительно vault'а.
     let resolved = if given.exists() {
         given.to_path_buf()
@@ -69,9 +77,9 @@ pub fn touch(vault: &Path, given: &Path) -> Result<(), Box<dyn std::error::Error
         eprintln!("Предупреждение: не удалось записать touch в search_log: {e}");
     }
 
-    println!(
-        "touch: {} (access_count={}, last_used={})",
-        rel_str, new_access, today
-    );
-    Ok(())
+    Ok(TouchResult {
+        rel: rel_str,
+        access_count: new_access,
+        last_used: today,
+    })
 }

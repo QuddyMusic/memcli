@@ -86,7 +86,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             Ok(())
         }
         Command::Touch { path } => {
-            touch::touch(&vault, &path)?;
+            let res = touch::touch(&vault, &path)?;
+            println!(
+                "touch: {} (access_count={}, last_used={})",
+                res.rel, res.access_count, res.last_used
+            );
             Ok(())
         }
         Command::Stats => {

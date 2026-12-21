@@ -6,6 +6,7 @@ use std::path::PathBuf;
 
 pub mod rpc;
 pub mod server;
+pub mod sleep;
 pub mod tools;
 pub mod vault;
 

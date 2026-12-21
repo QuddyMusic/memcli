@@ -137,7 +137,7 @@ sleep_processed: false
 - [ ] ...
 "#;
 
-const REJECTED_TEMPLATE: &str = r#"# Отбраковка сна
+pub(crate) const REJECTED_TEMPLATE: &str = r#"# Отбраковка сна
 
 Формат: пункт — причина — дата отбраковки. Записи только добавлять; существующие не удалять.
 "#;

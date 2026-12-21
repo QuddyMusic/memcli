@@ -60,7 +60,7 @@ fn tool_defs() -> Vec<ToolDef> {
         },
         ToolDef {
             name: "memory_touch",
-            description: "Пометить заметку использованной: access_count += 1, last_used = сегодня. \n                Вызывай при каждой существенной попытке заметки в ответе/решении.",
+            description: "Пометить заметку использованной: access_count += 1, last_used = сегодня. Вызывай при каждой существенной попытке заметки в ответе/решении.",
             schema: json!({
                 "type": "object",
                 "properties": {
@@ -72,8 +72,53 @@ fn tool_defs() -> Vec<ToolDef> {
             }),
         },
         ToolDef {
+            name: "daily_list_unprocessed",
+            description: "Список daily-заметок с sleep_processed: false — вход консолидации (сна). Пустой список — консолидировать нечего.",
+            schema: json!({
+                "type": "object",
+                "properties": { "vault": vault_arg() }
+            }),
+        },
+        ToolDef {
+            name: "daily_mark_processed",
+            description: "Пометить daily-заметку обработанной сном (sleep_processed: true). Вызывай ПОСЛЕ консолидации её содержимого в topics/procedures.",
+            schema: json!({
+                "type": "object",
+                "properties": {
+                    "path": { "type": "string",
+                               "description": "Путь daily-файла относительно vault'а (daily/YYYY-MM-DD.md)" },
+                    "vault": vault_arg()
+                },
+                "required": ["path"]
+            }),
+        },
+        ToolDef {
+            name: "rejected_append",
+            description: "Дописать отбракованный пункт сна в archive/rejected.md (пункт — причина — дата). Ничего не удаляет.",
+            schema: json!({
+                "type": "object",
+                "properties": {
+                    "item": { "type": "string", "description": "Отбракованный пункт (цитата из daily)" },
+                    "reason": { "type": "string", "description": "Причина: дублирует / лог без вывода / устарело / тривиальное" },
+                    "vault": vault_arg()
+                },
+                "required": ["item", "reason"]
+            }),
+        },
+        ToolDef {
+            name: "daily_rotate",
+            description: "Перенести в archive/ daily-заметки старше N дней (по умолчанию 30) с sleep_processed: true. Необработанные не трогаются.",
+            schema: json!({
+                "type": "object",
+                "properties": {
+                    "days": { "type": "integer", "minimum": 1, "default": 30 },
+                    "vault": vault_arg()
+                }
+            }),
+        },
+        ToolDef {
             name: "vault_init",
-            description: "Идемпотентно создать структуру vault'а памяти (папки, шаблоны, \n                MEMORY.md, RULES.md, CURRENT.md, daily/_TEMPLATE.md, archive/rejected.md). \n                Существующие файлы не перезаписываются. По умолчанию — проектный vault; \n                personal: true — личный vault ~/ai-memory.",
+            description: "Идемпотентно создать структуру vault'а памяти (папки, шаблоны, MEMORY.md, RULES.md, CURRENT.md, daily/_TEMPLATE.md, archive/rejected.md). Существующие файлы не перезаписываются. По умолчанию — проектный vault; personal: true — личный vault ~/ai-memory.",
             schema: json!({
                 "type": "object",
                 "properties": {
@@ -116,6 +161,10 @@ pub fn call(name: &str, arguments: Value, session: &Session) -> Result<String, S
         "memory_rebuild" => handle_rebuild(&arguments, session),
         "memory_stats" => handle_stats(&arguments, session),
         "memory_touch" => handle_touch(&arguments, session),
+        "daily_list_unprocessed" => handle_daily_list(&arguments, session),
+        "daily_mark_processed" => handle_daily_mark(&arguments, session),
+        "rejected_append" => handle_rejected_append(&arguments, session),
+        "daily_rotate" => handle_daily_rotate(&arguments, session),
         "vault_init" => handle_vault_init(&arguments, session),
         other => Err(format!("тулз не найдена: {other}")),
     }
@@ -190,6 +239,52 @@ fn handle_touch(args: &Value, session: &Session) -> Result<String, String> {
         "touch: {} (access_count={}, last_used={})",
         res.rel, res.access_count, res.last_used
     ))
+}
+
+fn handle_daily_list(args: &Value, session: &Session) -> Result<String, String> {
+    let (vault, _) = session.vault_for(args);
+    let list = crate::mcp::sleep::list_unprocessed(&vault)?;
+    if list.is_empty() {
+        return Ok("Необработанных daily нет — консолидировать нечего".to_string());
+    }
+    let mut lines = vec![format!("Необработанных daily: {}", list.len())];
+    for (name, created) in &list {
+        lines.push(format!("- daily/{name} (created: {created})"));
+    }
+    Ok(lines.join("\n"))
+}
+
+fn handle_daily_mark(args: &Value, session: &Session) -> Result<String, String> {
+    let path = require_str(args, "path")?;
+    let (vault, _) = session.vault_for(args);
+    crate::mcp::sleep::mark_processed(&vault, &path)
+}
+
+fn handle_rejected_append(args: &Value, session: &Session) -> Result<String, String> {
+    let item = require_str(args, "item")?;
+    let reason = require_str(args, "reason")?;
+    let (vault, _) = session.vault_for(args);
+    crate::mcp::sleep::append_rejected(&vault, &item, &reason)
+}
+
+fn handle_daily_rotate(args: &Value, session: &Session) -> Result<String, String> {
+    let days = args
+        .get("days")
+        .and_then(Value::as_i64)
+        .unwrap_or(30)
+        .max(1);
+    let (vault, _) = session.vault_for(args);
+    let moved = crate::mcp::sleep::rotate(&vault, days)?;
+    if moved.is_empty() {
+        return Ok(format!(
+            "Нечего ротировать (обработанных daily старше {days} дней нет)"
+        ));
+    }
+    let mut lines = vec![format!("Перенесено в archive/: {}", moved.len())];
+    for name in &moved {
+        lines.push(format!("- {name}"));
+    }
+    Ok(lines.join("\n"))
 }
 
 fn handle_vault_init(args: &Value, session: &Session) -> Result<String, String> {
@@ -278,6 +373,11 @@ mod tests {
             "memory_rebuild",
             "memory_stats",
             "memory_touch",
+            "daily_list_unprocessed",
+            "daily_mark_processed",
+            "rejected_append",
+            "daily_rotate",
+            "vault_init",
         ] {
             assert!(names.contains(&expected), "нет тулзы {expected}");
         }
@@ -384,6 +484,47 @@ mod tests {
 
         let out2 = call("vault_init", json!({}), &s).unwrap();
         assert!(out2.contains("уже инициализирован"), "{out2}");
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn sleep_helpers_dispatch_through_call() {
+        let dir = temp_vault();
+        // daily-каталог в temp_vault нет — создаём и кладём необработанную daily
+        // старой датой (иначе rotate с любым разумным days её не тронет).
+        fs::create_dir_all(dir.join("daily")).unwrap();
+        let old = crate::dates::format_ymd(crate::dates::today_days() - 40);
+        let old_name = format!("{old}.md");
+        fs::write(
+            dir.join("daily").join(&old_name),
+            format!("---\ncreated: {old}\nsleep_processed: false\n---\n- пункт\n"),
+        )
+        .unwrap();
+        let s = session_for(&dir);
+
+        let list = call("daily_list_unprocessed", json!({}), &s).unwrap();
+        assert!(list.contains(&old_name), "{list}");
+
+        let rejected = call(
+            "rejected_append",
+            json!({"item": "мусор", "reason": "тривиальное"}),
+            &s,
+        )
+        .unwrap();
+        assert!(rejected.contains("rejected.md"), "{rejected}");
+
+        let marked = call(
+            "daily_mark_processed",
+            json!({"path": format!("daily/{old_name}")}),
+            &s,
+        )
+        .unwrap();
+        assert!(marked.contains("sleep_processed: true"), "{marked}");
+
+        let rotated = call("daily_rotate", json!({"days": 30}), &s).unwrap();
+        assert!(rotated.contains(&old_name), "{rotated}");
+        assert!(!dir.join("daily").join(&old_name).exists());
+        assert!(dir.join("archive").join(&old_name).is_file());
         fs::remove_dir_all(&dir).unwrap();
     }
 

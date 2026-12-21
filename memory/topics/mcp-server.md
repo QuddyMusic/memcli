@@ -3,7 +3,7 @@ tags: [mcp, phase5, mcli]
 importance: 0.8
 created: 2026-12-21
 last_used: 2026-12-21
-access_count: 3
+access_count: 4
 confidence: high
 ---
 
@@ -25,6 +25,8 @@ AGENTS.md в каждом проекте больше не нужен.
   сам сон — LLM-процесс, его шаги — детерминированные тулзы.
 - Vault: аргумент `vault` у каждого тулза → иначе `$AI_MEMORY_VAULT` → `./memory`.
 - Ошибки тулз — результат с `isError: true` (правило MCP), не JSON-RPC error.
+- rebuild индексирует только active/daily/topics/procedures — MEMORY.md, RULES.md и
+  archive/ в индекс не попадают (by design; замечено на смоук-сеансе 2026-12-21).
 - Код: mcli/src/mcp/{rpc,server,tools,vault,sleep,prompts}.rs; 77/77 cargo test.
 
 ## Решения

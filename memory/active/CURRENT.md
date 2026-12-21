@@ -34,6 +34,8 @@ GitHub: `git@github.com:QuddyMusic/memcli.git` (sha256). Коммиты фаз 5
   GET→405, DELETE→завершение, OPTIONS→CORS preflight, batch→400, Host-проверка
   (DNS rebinding), bind только loopback. Диспетчеризация — через тот же handle_line.
   85/85 cargo test (8 HTTP-тестов); curl-смоук живьём successful.
+- 2026-12-21 — .agents/skills/sleep/SKILL.md переведён на MCP-тулзы как основной
+  путь (CLI — фолбэк). Коммит 829dda1.
 
 ## Ключевые решения
 
@@ -59,6 +61,6 @@ GitHub: `git@github.com:QuddyMusic/memcli.git` (sha256). Коммиты фаз 5
 
 ## След. шаги
 
-1. Пуш фаз 5/5.1 на GitHub — по команде пользователя.
+1. Пуш фаз 5/5.1 на GitHub (HEAD 829dda1) — по команде пользователя.
 2. Бэклог (не прыгать без добро): 4.4 эмбеддинги, 4.5 обучение весов; консолидация
    daily/2026-12-21 через /sleep (накопилось много записей) — по команде.

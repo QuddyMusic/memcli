@@ -1,7 +1,7 @@
 //! stdio-транспорт MCP: строки stdin → JSON-RPC 2.0 dispatch → stdout.
 //! Одна строка = одно сообщение (newline-delimited JSON — требование спецификации).
 
-use crate::mcp::{Session, rpc, tools};
+use crate::mcp::{Session, prompts, rpc, tools};
 use serde_json::{Value, json};
 use std::io::{BufRead, Write};
 
@@ -64,7 +64,7 @@ pub fn handle_line(line: &str, session: &Session) -> Option<Value> {
         "ping" => Ok(json!({})),
         "tools/list" => Ok(tools::list()),
         "tools/call" => handle_tools_call(req.params.as_ref(), id, session),
-        "prompts/list" => Ok(tools::prompts_list()),
+        "prompts/list" => Ok(prompts::list()),
         "prompts/get" => handle_prompts_get(req.params.as_ref(), id),
         _ => Err(rpc::error(
             Some(id),
@@ -126,9 +126,7 @@ fn handle_tools_call(
 
 fn handle_prompts_get(params: Option<&Value>, id: &rpc::RequestId) -> Result<Value, Value> {
     match params.and_then(|p| p.get("name")).and_then(Value::as_str) {
-        Some(name) => {
-            tools::prompts_get(name).map_err(|e| rpc::error(Some(id), rpc::INVALID_PARAMS, e))
-        }
+        Some(name) => prompts::get(name).map_err(|e| rpc::error(Some(id), rpc::INVALID_PARAMS, e)),
         None => Err(rpc::error(
             Some(id),
             rpc::INVALID_PARAMS,

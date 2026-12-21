@@ -146,15 +146,6 @@ pub fn list() -> Value {
     json!({ "tools": tools })
 }
 
-/// Список prompts (полноценно — микрошаг 5.8: sleep-консолидация).
-pub fn prompts_list() -> Value {
-    json!({ "prompts": [] })
-}
-
-pub fn prompts_get(name: &str) -> Result<Value, String> {
-    Err(format!("prompt не найден: {name}"))
-}
-
 pub fn call(name: &str, arguments: Value, session: &Session) -> Result<String, String> {
     match name {
         "memory_search" => handle_search(&arguments, session),

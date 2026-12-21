@@ -4,6 +4,7 @@
 
 use std::path::PathBuf;
 
+pub mod prompts;
 pub mod rpc;
 pub mod server;
 pub mod sleep;

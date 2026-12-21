@@ -42,12 +42,16 @@
 
 - [[procedures/yaml-frontmatter]] — грабли кавычек в frontmatter: строки со спецсимволами в двойных кавычках, проверка парсером до коммита.
 
-### Инструмент mcli (фаза 3 — реализовано)
+### Инструмент mcli (фазы 3–5 — реализовано)
 
-- mcli — CLI: rebuild / search / touch / stats; rusqlite (bundled, FTS5) + clap;
-  `--vault <path>` по умолчанию `$AI_MEMORY_VAULT` или `./memory`; 27/27 cargo test.
+- mcli — CLI: rebuild / search / touch / stats; rusqlite (bundled, FTS5) + clap
+  (+ serde/serde_json с фазы 5); `--vault <path>` по умолчанию `$AI_MEMORY_VAULT` или `./memory`.
 - search-ranking — метаданные-скор `0.5*recency + 0.3*importance + 0.2*utility`,
   recency с exp-decay 30 дней; RRF-фьюжн наборов A (bm25) и B (метаданные).
+- search-log — формат `.memory/search_log.jsonl`; обучение весов — фаза 4.
+- [[topics/mcp-server]] — `mcli mcp`: MCP-сервер (JSON-RPC 2.0, stdio): тулзы
+  memory_search/rebuild/stats/touch, vault_init, хелперы сна + prompt «sleep».
+  Память per-device; клиент-независим (Zed/opencode/Claude Code).
   С микрошага 4.1 веса подстраиваются под тип запроса (mcli/src/context.rs).
 - search-log — формат `.memory/search_log.jsonl`: search-события (kind,
   effective-веса, полный ранжированный список) + touch-события «использовано»;
@@ -62,6 +66,9 @@
   через RRF, search_log.jsonl; коммиты 24d96ee, bcb4633.
 - 2026-12-13 — /sleep переведён в нативную slash-команду Zed (skill
   .agents/skills/sleep/SKILL.md); проверен живым запуском.
+- 2026-12-21 — фаза 5 (MCP-сервер `mcli mcp`) реализована: тулзы, sleep-prompt,
+  vault_init; 77/77 cargo test; зарегистрирован в Zed (нужен перезапуск).
+  Фаза 5.1 (Streamable HTTP) — бэклог.
 - 2026-12-14 — фаза 4, активный объём (4.1 context-conditioning, 4.2 дедуп,
   4.3 датасет search+touch) сдан и закоммичен (72084c4, b6888c4); имя проекта —
   **memcli** (804d009), бинарь mcli финально; 4.6 UTC-фикс: локальные даты в mcli.

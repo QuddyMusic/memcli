@@ -55,8 +55,8 @@ memory/
 
 ## Инструмент mcli
 
-Rust-бинарь (стабильный тулчейн, edition 2024). Зависимости — только `rusqlite`
-(bundled, FTS5) и `clap`.
+Rust-бинарь (стабильный тулчейн, edition 2024). Зависимости — `rusqlite`
+(bundled, FTS5), `clap` и `serde`/`serde_json` (последние — только для MCP-сервера).
 
 ```sh
 cargo run -q -- rebuild                        # пересобрать .memory/index.db из markdown
@@ -72,6 +72,35 @@ cargo run -q -- stats                          # число заметок, да
 для search — тип запроса, effective-веса и полный ранжированный список (не
 обрезанный `--limit`); для touch — отметка «использовано». Это датасет для
 будущего обучения весов.
+
+## MCP
+
+`mcli mcp` — MCP-сервер (JSON-RPC 2.0, stdio): тулзы и prompt памяти доступны
+любому MCP-клиенту (Zed, opencode, Claude Code и т.д.) без AGENTS.md в каждом
+проекте — протокол приходит через `initialize.instructions`.
+
+**Тулзы:** `memory_search`, `memory_rebuild`, `memory_stats`, `memory_touch`,
+`vault_init` (идемпотентно создаёт структуру vault'а по запросу), хелперы сна:
+`daily_list_unprocessed`, `daily_mark_processed`, `rejected_append`, `daily_rotate`.
+**Prompt:** `sleep` — инструкции консолидации daily-заметок для модели (сон —
+LLM-процесс; его детерминированные шаги — тулзы выше).
+
+Пример регистрации (Zed, `~/.config/zed/settings.json`; аналогично в других клиентах):
+
+```json
+"context_servers": {
+  "memcli": {
+    "enabled": true,
+    "command": "/абсолютный/путь/до/memcli/target/release/mcli",
+    "args": ["mcp"],
+    "env": {}
+  }
+}
+```
+
+Vault сервера: аргумент `vault` у каждого тулза, иначе `$AI_MEMORY_VAULT`,
+иначе `./memory` (cwd сервера). Память per-device: vault живёт на машине
+пользователя, наружу не уходит ничего, кроме явного `git push`.
 
 ## Сборка и тесты
 
@@ -97,4 +126,5 @@ search** (4.2), **датасет** (4.3: search_log — тип запроса, e
 
 Фазы 1–3 завершены: структура vault'а, сон, mcli (rebuild/search/touch/stats).
 Фаза 4: 4.1–4.3 завершены (context-conditioning, дедупликация, датасет);
-эмбеддинги и обучение весов отложены. Подробности — в `MEMORY_TASKS.md`.
+эмбеддинги и обучение весов отложены. Фаза 5: MCP-сервер `mcli mcp` (тулзы,
+sleep-prompt, vault_init). Подробности — в `MEMORY_TASKS.md`.

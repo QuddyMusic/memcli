@@ -128,26 +128,38 @@ MCP даёт инструменты модели постоянно в конт�
 ### Микрошаги
 
 - [x] 5.0 Чек-лист фазы 5 в MEMORY_TASKS.md + решения в daily/2026-12-21 + rebuild.
-- [ ] 5.1 Зависимости serde + serde_json в mcli/Cargo.toml. Проверка: cargo check.
-- [ ] 5.2 Типы JSON-RPC 2.0 (Request/Response/Notification, ошибки -32601/-32602/-32603 и
-      др.) + парсинг/сериализация. Файл: mcli/src/mcp/rpc.rs (или mcp.rs). Проверка: cargo test.
-- [ ] 5.3 stdio-транспорт: цикл чтения строк из stdin → dispatch → запись в stdout;
-      initialize/initialized handshake. Проверка: cargo test + ручной echo-сеанс.
-- [ ] 5.4 Реестр инструментов + tools/list + tools/call: search (query, limit, topic,
-      all, vault) — переиспользовать логику CLI-команды. Проверка: cargo test + ручной вызов.
-- [ ] 5.5 tools/call: rebuild, stats, touch. Проверка: cargo test + ручной вызов.
-- [ ] 5.6 vault_init: идемпотентное создание структуры vault'а (папки, _TEMPLATE,
-      MEMORY.md, RULES.md, CURRENT.md) для проектного и личного vault. Проверка: cargo test
-      + прогон на временном vault.
-- [ ] 5.7 Хелперы сна: daily_list_unprocessed, daily_mark_processed, rejected_append,
-      daily_rotate (processed и старше 30 дней → archive/). Проверка: cargo test + прогон.
-- [ ] 5.8 prompts/list + prompts/get: sleep-prompt (текст консолидации, переиспользовать
-      тело .agents/skills/sleep/SKILL.md). Проверка: cargo test + ручной вызов.
-- [ ] 5.9 Смоук: полный ручной JSON-RPC-сеанс (initialize → tools/list → prompts/list →
-      search → vault_init на временном vault); все cargo test зелёные.
-- [ ] 5.10 Zed: бэкап ~/.config/zed/settings.json → регистрация сервера (context_servers)
-      → проверка, что тулзы видны модели в новой сессии.
-- [ ] 5.11 README: раздел «MCP» (установка, конфиги Zed/opencode/Claude Code) + коммит.
+- [x] 5.1 Зависимости serde + serde_json в mcli/Cargo.toml. Проверка: cargo check.
+      Коммит 9492bde; предупреждения unused-dep до подключения (ожидаемы).
+- [x] 5.2 Типы JSON-RPC 2.0 (Request/Notification, RequestId untagged num/str, коды ошибок,
+      success/error-конструкторы) — mcli/src/mcp/rpc.rs. Проверка: 7 юнит-тестов (коммит 23178b5).
+- [x] 5.3 stdio-транспорт — mcli/src/mcp/server.rs: цикл stdin→dispatch→stdout, notifications
+      без ответа, initialize (эхо protocolVersion, capabilities tools+prompts, serverInfo,
+      instructions), ping, неизвестный метод → -32601. Проверка: тесты + echo-сеанс живьём.
+- [x] 5.4 Реестр тулз + tools/list + tools/call: memory_search (query/limit/topic/all/vault),
+      Session::vault_for (vault-override в аргументах), search_log пишется. Проверка: тесты +
+      ручной вызов через echo-сеанс (коммит 5a9dcea).
+- [x] 5.5 tools/call: memory_rebuild/memory_stats/memory_touch; рефакторинг stats.rs
+      (stats_data) и touch.rs (TouchResult) для переиспользования без печати в stdout.
+- [x] 5.6 vault_init — mcli/src/mcp/vault.rs: идемпотентно (существующее не перезаписывает),
+      встроенные шаблоны (MEMORY/RULES/CURRENT/_TEMPLATE/rejected-заголовок), personal:true →
+      ~/ai-memory. Проверка: 3 юнит-теста + тест диспетчера + смоук на /tmp (коммит 5a9dcea…
+      → a0e0e3e).
+- [x] 5.7 Хелперы сна — mcli/src/mcp/sleep.rs: list_unprocessed/mark_processed (защита от
+      path traversal)/append_rejected/rotate (только processed, старше N дней, коллизии —
+      пропуск без удаления). Проверка: 6 юнит-тестов + dispatch-тест; 74/74 (коммит a0e0e3e).
+- [x] 5.8 prompts/list + prompts/get — mcli/src/mcp/prompts.rs: prompt «sleep» (адаптация
+      SKILL.md под MCP-тулзы, ссылается на все хелперы), аргумент vault (optional).
+      Проверка: 3 юнит-теста + ручной вызов; 77/77 (коммит ea20111).
+- [x] 5.9 Смоук: полный сеанс initialize→tools/list→vault_init(/tmp)→rebuild→search→
+      daily_list→stats — все ответы корректны (1 заметка в свежем vault — by design:
+      индексируются только active/daily/topics/procedures); 77/77 cargo test.
+- [x] 5.10 Zed: бэкап settings.json → .memory/zed-settings.json.bak-20261221; блок memcli
+      вставлен в context_servers (anchor по началу строки; проверено diff'ом: файл = бэкап
+      + 10 строк блока). Ловушка: первый sed вставил блок и в вложенные "context_servers": {}
+      — откатано из бэкапа. Проверка «тулзы видны модели» — после перезапуска Zed (пользователь).
+- [ ] 5.10a (руками пользователя): перезапустить Zed, убедиться, что тулзы memcli видны модели.
+- [x] 5.11 README: раздел «MCP» (тулзы, prompt, пример конфига Zed, privacy per-device);
+      зависимости и статус обновлены. Коммит — в конце микрошага.
 
 ### Фаза 5.1 (после завершения фазы 5, по отдельной команде)
 

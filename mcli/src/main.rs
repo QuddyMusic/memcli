@@ -4,6 +4,7 @@ use std::path::Path;
 mod context;
 mod dates;
 mod frontmatter;
+mod mcp;
 mod meta_score;
 mod rebuild;
 mod search;
@@ -43,6 +44,8 @@ enum Command {
     Touch { path: std::path::PathBuf },
     /// Статистика индекса: число заметок, дата сборки
     Stats,
+    /// MCP-сервер: JSON-RPC 2.0 по stdio (тулзы памяти и sleep-prompt для клиентов)
+    Mcp,
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -88,6 +91,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         Command::Stats => {
             stats::stats(&vault)?;
+            Ok(())
+        }
+        Command::Mcp => {
+            let session = mcp::Session {
+                vault: vault.clone(),
+                vault_explicit: cli.vault.is_some(),
+            };
+            mcp::server::run(&session)?;
             Ok(())
         }
     }

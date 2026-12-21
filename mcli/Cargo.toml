@@ -6,3 +6,7 @@ edition = "2024"
 [dependencies]
 clap = { version = "4", features = ["derive"] }
 rusqlite = { version = "0", features = ["bundled"] }
+# Исключение из правила минимальных зависимостей (добро пользователя 2026-12-21):
+# JSON-RPC 2.0 для MCP-сервера `mcli mcp` (фаза 5).
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
